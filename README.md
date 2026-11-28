@@ -1628,10 +1628,9 @@ remedy.
 
 `private_dot_ssh/private_config` is managed and public — it is only the SSH
 *config*. `private_dot_ssh/private_authorized_keys.tmpl` holds public keys,
-which are safe to publish. The private keys (`id_ed25519_cortex`,
-`id_rsa_proxmox_admin` and friends) are
-deliberately not in this repo, and `dot_gitignore` blocks `.ssh/id_*` and
-`.ssh/*.pub` from ever being committed by accident. Note that this config sets
+which are safe to publish. The private keys (`id_ed25519_cortex` and the
+others) are deliberately not in this repo, and `dot_gitignore` blocks
+`.ssh/id_*` and `.ssh/*.pub` from ever being committed by accident. Note that this config sets
 `StrictHostKeyChecking no`, which is a convenience on a trusted LAN and a bad
 default anywhere else.
 

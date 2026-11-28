@@ -67,14 +67,6 @@ Host cortex
   ControlPath ~/.ssh/cm-%r@%h:%p
   ControlPersist 10m
 
-Host 192.168.2.1
-  User root
-  IdentityFile ~/.ssh/id_rsa_proxmox_admin
-
-Host 192.168.2.101
-  User root
-  IdentityFile ~/.ssh/id_rsa_cloudflared_admin
-
 Host *
   ForwardAgent yes
   KeepAlive yes
