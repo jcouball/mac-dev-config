@@ -1630,9 +1630,14 @@ remedy.
 *config*. `private_dot_ssh/private_authorized_keys.tmpl` holds public keys,
 which are safe to publish. The private keys (`id_ed25519_cortex` and the
 others) are deliberately not in this repo, and `dot_gitignore` blocks
-`.ssh/id_*` and `.ssh/*.pub` from ever being committed by accident. Note that this config sets
-`StrictHostKeyChecking no`, which is a convenience on a trusted LAN and a bad
-default anywhere else.
+`.ssh/id_*` and `.ssh/*.pub` from ever being committed by accident.
+
+For every host, the config forwards no agent and sets `StrictHostKeyChecking
+accept-new`: a host seen for the first time is added to `known_hosts` without
+a question, and a host whose key has changed is refused. When a machine has
+been rebuilt its key is new, and ssh stops with "REMOTE HOST IDENTIFICATION
+HAS CHANGED". Having confirmed the rebuild is the reason, remove the old key
+with `ssh-keygen -R <name>` and connect again.
 
 ### The bootstrap ordering problem
 

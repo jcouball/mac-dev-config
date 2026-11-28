@@ -68,10 +68,15 @@ Host cortex
   ControlPersist 10m
 
 Host *
-  ForwardAgent yes
+  # A forwarded agent lets the remote host use every loaded key for as long as
+  # the session lasts. Turn it on per host, in a Host block above this one, for
+  # a host that needs it.
+  ForwardAgent no
   KeepAlive yes
   ServerAliveInterval 60
-  StrictHostKeyChecking no
+  # accept-new: a host seen for the first time is added to known_hosts without
+  # a question, and a host whose key has changed is refused.
+  StrictHostKeyChecking accept-new
   CASignatureAlgorithms +ssh-rsa
   Protocol 2
   AddKeysToAgent yes
