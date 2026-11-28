@@ -22,9 +22,9 @@
 
 ## sophon (Windows)
 
-- Windows 11 Pro, x64, on my home network. Reach it with `ssh sophon`
-  (configured in `~/.ssh/config`, key auth, no prompt). Only reachable
-  when I'm on the home network. Use it for testing on Windows.
+- Windows 11 Pro, x64. Reach it with `ssh sophon` (configured in
+  `~/.ssh/config`, key auth, no prompt). It is on my tailnet, so it is
+  reachable from any network. Use it for testing on Windows.
 - For a PR in a project that supports Windows, run the project's test
   suite on sophon when the change could behave differently there
   (process, signal, path, encoding, or file-system code; dependency or
