@@ -908,8 +908,10 @@ answer says only that this session has no agent. Delete the file without
 `ssh-add -d` only when the key was never used from a session that has one.
 
 The template picks the line by the machine's name, so each Mac accepts its own
-key and no other. Each copy of a private key should have a passphrase, so a
-copy of the key file is useless on its own. Nothing here can enforce that.
+key and no other. A copy of a private key on a machine that travels should
+have a passphrase, so a stolen copy of the file is useless on its own. A copy
+on a machine that stays at home has none, so it works after a restart with
+nobody there to type one. Nothing here can enforce either.
 
 **A sleeping Mac does not answer.** Nothing here keeps one awake.
 
@@ -1058,11 +1060,19 @@ The public keys are already in the repo, so a client needs only its own copy
 of the private half. Nothing changes on the Mac being logged in to.
 
 On the client, save the private key from the item of the same name in
-1Password to `~/.ssh`, here for cortex. If 1Password hands the key over without
-a passphrase, give the copy one:
+1Password to `~/.ssh`, here for cortex, and make it readable by its owner
+alone. ssh refuses a private key file that others can read.
 
 ```bash
 chmod 600 ~/.ssh/id_ed25519_cortex
+```
+
+On a machine that travels, the copy needs a passphrase. If it has none, give it
+one. On a machine that stays at home, the copy has none. If it has one, take it
+off: type the old passphrase, then press Enter at both prompts for a new one.
+The command is the same either way:
+
+```bash
 ssh-keygen -p -f ~/.ssh/id_ed25519_cortex
 ```
 
@@ -1084,7 +1094,8 @@ Host cortex
 ```
 
 Check from the client: `ssh cortex 'scutil --get ComputerName'` prints
-`cortex`. The first login asks for the passphrase once and stores it.
+`cortex`. For a copy with a passphrase, the first login asks for it once and
+stores it.
 
 ### Add a Mac
 
