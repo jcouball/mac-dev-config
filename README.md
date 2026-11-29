@@ -888,10 +888,11 @@ There is one key for each Mac, named for the Mac it opens:
 | `id_ed25519_cortex` | cortex | Neuromancer, and 1Password |
 
 Both private halves are kept on the primary development machine, which is
-Neuromancer. Another machine is given a copy by hand when it needs to open a
-Mac, and may keep it for as long as it needs the connection. cortex's
-`Host neuromancer` block names `~/.ssh/id_ed25519_neuromancer`, so cortex can
-open Neuromancer once a copy of that key is there.
+Neuromancer. Another machine normally holds none. It is given copies by hand
+only while it is the primary development machine, and they come off when it
+stops being that. cortex's `Host neuromancer` block names
+`~/.ssh/id_ed25519_neuromancer`, so cortex can open Neuromancer once a copy of
+that key is there.
 [Set up a client](#set-up-a-client) has the steps.
 
 To take a key away from a machine, run `ssh-add -d` on the key file and then
