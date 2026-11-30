@@ -723,7 +723,7 @@ dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tail
 empty_dot_irbrc
 
 dot_claude/settings.json           Claude Code: plugins, model, permission mode
-dot_claude/CLAUDE.md               Claude Code: global communication preferences
+dot_claude/CLAUDE.md               Claude Code: communication preferences, and how to work on each machine
 
 .chezmoiscripts/
   run_onchange_00_set_computer_name.sh.tmpl                        computer, host and local host names
