@@ -869,6 +869,12 @@ those names, so `ssh cortex` works from anywhere Neuromancer has a network.
   far as the key check, which is where a login from the LAN gets.
 - **This repo installs Tailscale and does not sign it in.**
   [Tailscale](#tailscale) has both halves.
+- **The tailnet is left open between the machines.** Its access rules, in
+  the Tailscale admin console, say which device may reach which ports. They
+  are not managed here and are left at the default, which allows everything,
+  on purpose: only the owner's devices are signed in to it. So each of them
+  reaches every port a Mac listens on, and for ssh the key is what stands
+  between a device on the tailnet and a login.
 
 Forwarding is off: `DisableForwarding yes` covers ports, the agent, X11, and
 tunnels, and no key option can turn it back on. Use `scp` or `sftp` to move
