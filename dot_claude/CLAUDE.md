@@ -18,13 +18,48 @@
 - Banned phrases: "load-bearing", "the real tension",
   "worth stating plainly", "here's the honest truth".
 
-# Test machines
+# Machines
+
+I have four machines. Each is on my home network and on my tailnet, so
+each reaches the others by name from any network. This section is the
+same on all four. `hostname` says which one you are on; the parts of a
+machine's subsection that are about reaching it do not apply there.
+
+| Name | System | Configured by |
+| --- | --- | --- |
+| Neuromancer | macOS, a MacBook, arm64 | jcouball/mac-dev-config |
+| cortex | macOS, a desktop, arm64 | jcouball/mac-dev-config |
+| rama | Ubuntu, x64 | jcouball/ubuntu-dev-config |
+| sophon | Windows 11 Pro, x64 | jcouball/windows-dev-config |
+
+## Every machine
+
+- Reach another machine with `ssh neuromancer`, `ssh cortex`,
+  `ssh rama` or `ssh sophon`. `~/.ssh/config` has a block for each,
+  with key auth.
+- The private keys are on one machine at a time, the primary
+  development machine, so the machine you are on may hold no key for
+  another. If `ssh <name>` is refused or asks for a password, say so
+  and ask me. Never copy, move or create a private key, and never add
+  a line to an `authorized_keys` file.
+- If a machine is unreachable, say so and ask me to run the command
+  there. Never report a run that did not happen.
+- Each machine's setup is managed by chezmoi from the repo in the
+  table. The source on the machine is `~/.local/share/chezmoi`; reach
+  it with `chezmoi git -- <args>`. Don't edit the source or a managed
+  file in place: a change goes through a pull request in that repo,
+  and its README says how changes are tested and certified.
+- Check for an existing checkout before cloning a repo, and check its
+  branch and status before changing anything: it may hold work in
+  progress. Do test work in a scratch directory of its own under the
+  home directory, never in those checkouts.
+- Stop only processes you started, matched by process id and exact
+  command line. Never stop processes by name: something else on the
+  machine may own them.
 
 ## sophon (Windows)
 
-- Windows 11 Pro, x64. Reach it with `ssh sophon` (configured in
-  `~/.ssh/config`, key auth, no prompt). It is on my tailnet, so it is
-  reachable from any network. Use it for testing on Windows.
+- Windows 11 Pro, x64. Use it for testing on Windows.
 - For a PR in a project that supports Windows, run the project's test
   suite on sophon when the change could behave differently there
   (process, signal, path, encoding, or file-system code; dependency or
@@ -33,17 +68,18 @@
   ask me to run it; never report a Windows run that did not happen.
 - The remote shell is PowerShell 7, not cmd or bash. Write remote
   commands in PowerShell syntax and wrap them in single quotes locally
-  so zsh does not expand `$` variables: `ssh sophon '$PSVersionTable'`.
+  so the local shell does not expand `$` variables:
+  `ssh sophon '$PSVersionTable'`.
   `&` backgrounds a job; chain with `;` or `&&`.
 - `bash` on the PATH is the WSL launcher (Ubuntu, WSL 2), not Git Bash.
   Don't use it for Windows testing.
 - Tools are managed by mise: Ruby (MRI, x64-mingw-ucrt, with `ridk`),
   Node, Python, Go, Java, Rust. Git for Windows and `gh` are installed.
-- Machine setup is managed by chezmoi from github.com/jcouball/windows-dev-config.
-  The chezmoi source on sophon is `C:\Users\james\.local\share\chezmoi`;
-  reach it with `chezmoi git -- <args>`. `C:\Users\james\sophon-config` is an
-  old clone with uncommitted changes, not the source: don't read the
-  machine's configuration from it or edit it.
+- `C:\Users\james\sophon-config` is an old clone with uncommitted
+  changes, not the chezmoi source: don't read the machine's
+  configuration from it or edit it.
+- An ssh session to sophon is an administrator session, and needs no
+  password to act as one.
 
 ### Rubies and gems on sophon
 
@@ -94,6 +130,38 @@
   ssh exits 255. Never pipe a long ssh command through `cut` or `tail`:
   the pipeline's exit status hides the 255. After a 255, reconnect and
   read the job's output before rerunning anything.
-- Stop only processes you started, matched by PID and exact command
-  line. Never stop processes by name (`Get-Process ruby | Stop-Process`,
-  `taskkill /IM`): something else on the machine may own them.
+- In an ssh session on sophon, `ssh` and `ssh-add` have been seen not
+  to return when their stderr is a pipe, which PowerShell's `2>&1`
+  makes. Run them bare or with output sent to a file. A hung one stays
+  running after the session ends: find it and stop it by process id.
+- Never stop processes by name here (`Get-Process ruby | Stop-Process`,
+  `taskkill /IM`).
+
+## rama (Ubuntu)
+
+- Ubuntu, x64. The remote shell is zsh. Tools are managed by mise
+  (Ruby, Node, Python, Go, Rust), and Docker is installed.
+- sudo needs my password, and an ssh session cannot type it. Anything
+  that needs sudo is mine to run: `chezmoi update` and
+  ubuntu-dev-config's `certification/record.sh` among them. Ask me,
+  and say what to run.
+
+## Neuromancer and cortex (macOS)
+
+- Both are Apple silicon Macs. The remote shell is zsh, and a command
+  run over ssh has Homebrew and asdf on its `PATH`. Repos are cloned
+  under `~/github/<owner>/<repo>`.
+- sudo needs my password, and an ssh session cannot type it. Anything
+  that needs sudo is mine to run: mac-dev-config's
+  `certification/record.sh`, and `chezmoi update` when a script in it
+  asks for sudo. Ask me, and say what to run.
+- After a restart, cortex refuses key logins until its disk is
+  unlocked, which takes my account password typed at a terminal. If
+  `ssh cortex` is refused after a restart, or answers "This system is
+  locked", tell me: the unlock is mine to do, and "After a restart" in
+  mac-dev-config's README has the steps.
+- Neuromancer is a laptop and sleeps. Asleep, it does not answer, and
+  with its lid closed on battery the commands it has started stop
+  partway, so ssh from it times out at random. Before blaming the
+  network for that, check `pmset -g log` for `Clamshell Sleep` and
+  `DarkWake`.
