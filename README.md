@@ -1163,6 +1163,67 @@ run `chezmoi apply` on the Mac it opens. sshd reads the file on every login, so
 the key stops working at once. A session the key already opened stays open
 until it is closed or its sshd process is killed.
 
+### Change the primary development machine
+
+One machine at a time is the primary development machine: the one the
+configuration repos are worked on from. Today it is Neuromancer. Any of the
+four can take the role. What follows the role, on a Mac:
+
+| What | While it has the role | While it does not |
+| --- | --- | --- |
+| The machines' ssh keys, `id_ed25519_<machine>` | a copy of each | none |
+| `gh` | logged in | logged out, unless it records certifications |
+| The chezmoi source | follows `main` | follows `stable` |
+
+`gh` holds the account's GitHub login, which can write to every repository the
+account can. So it is logged in only where the work needs it, like the keys.
+A Mac that is not the primary machine needs it for one thing:
+`certification/record.sh` pushes over https, with the login `gh` gave git.
+
+topgrade runs the same either way: its `gh` extensions step reports `SKIPPED`
+where `gh` is logged out.
+
+The new machine takes the role before the old one gives it up, so the keys can
+be copied from one to the other.
+
+**When a Mac takes the role:**
+
+1. Copy the private key of each machine to `~/.ssh`, from the machine that has
+   the role now or from 1Password. [Set up a client](#set-up-a-client) has the
+   permissions and the passphrase rule, and they are the same for rama's and
+   sophon's keys.
+2. At its desktop, run `gh auth login`. Choose HTTPS, and let it authenticate
+   git. An ssh session cannot do this, because it cannot write to the
+   Keychain.
+3. Make it the developing Mac: [Main and stable](#main-and-stable).
+4. Set up the workspace there:
+   [jcouball/dev-config](https://github.com/jcouball/dev-config#set-up-the-workspace).
+
+**When a Mac gives the role up:**
+
+1. Take the machines' keys away: `ssh-add -d` on each file at the desktop,
+   then delete the files. [Remote access over SSH](#remote-access-over-ssh)
+   says why the order matters. The certification VM's key,
+   `id_ed25519_<mac>_certvm`, is not one of them and stays.
+2. At its desktop, run `gh auth logout`, unless it will record certifications.
+   It also removes the copy of the login it gave git. Check that it did:
+
+   ```bash
+   printf 'protocol=https\nhost=github.com\n\n' \
+     | git credential-osxkeychain get | grep -c '^password='
+   ```
+
+   It prints `0` when the copy is gone. gh 2.106.0 removes it; older versions
+   left it behind ([cli/cli#13111](https://github.com/cli/cli/issues/13111)).
+   If it prints `1`, erase the copy: run the same `printf` into
+   `git credential-osxkeychain erase`.
+3. Go back to following: [Main and stable](#main-and-stable).
+
+**Then say where the role went.** Each of the three READMEs names the primary
+development machine, in this section and wherever it says "which is
+Neuromancer": change those. Then update the 1Password secure note "Lost or
+stolen machine, and drive disposal", which lists what each machine holds.
+
 ### Change sshd's settings
 
 Edit `sshd-mac.conf`, then `chezmoi apply`. Script 07 installs the file and
