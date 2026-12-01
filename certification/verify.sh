@@ -668,6 +668,19 @@ else
     bad "launchd has com.tailscale.tailscaled, and it is not running" "launchctl print system/com.tailscale.tailscaled"
   fi
 
+  # RunAtLoad starts the daemon at boot and not again. KeepAlive is what has
+  # launchd start it after it exits, and script 09 adds it to the plist. This
+  # reads what launchd loaded, not the plist: a key in the file does nothing
+  # until the job is loaded again, and the file is not readable without sudo.
+  # No job at all is reported once, above.
+  if [ -n "$ts_job" ]; then
+    if printf '%s\n' "$ts_job" | grep -Eq '^[[:space:]]*properties = (.*\| )?keepalive( \||$)'; then
+      ok "launchd starts com.tailscale.tailscaled again when it exits"
+    else
+      bad "launchd does not start com.tailscale.tailscaled again when it exits" "script 09 adds KeepAlive on the next apply"
+    fi
+  fi
+
   if launchctl print system/sh.brew.tailscale >/dev/null 2>&1; then
     bad "the daemon is running under brew services" "script 09 says how to move it"
   fi

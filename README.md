@@ -1020,10 +1020,17 @@ copies the binary to `/usr/local/bin/tailscaled`, owned by root, and loads
   every apply, compares the two versions, and installs again when they differ.
   That restarts the daemon, and a session that came in over the tailnet stalls
   for the seconds it takes.
-- **launchd does not restart the daemon if it exits.** The plist has no
-  `KeepAlive`. Script 09 installs again when the job is loaded and not running,
-  so an apply brings it back, and so does a restart. Until one of those the Mac
-  is off the tailnet.
+- **The plist it writes has no `KeepAlive`,** so launchd would start the daemon
+  at boot and not again after it exits. Script 09 adds the key with
+  `PlistBuddy` after each install and loads the job again, because launchd
+  reads a plist only when it loads the job. So an install starts the daemon
+  twice, seconds apart. On a Mac whose job has no `KeepAlive` yet, the next
+  apply adds it and loads the job again with no install, and a session that
+  came in over the tailnet stalls for that too.
+- **A daemon that exits is back within about 10 seconds.** launchd waits that
+  long between two starts of a job. `verify.sh` checks that launchd lists
+  `keepalive` for the job. Script 09 still installs again when the job is
+  loaded and not running.
 
 **Signing in is done by hand, once for each Mac.** It needs a browser.
 

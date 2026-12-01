@@ -26,14 +26,23 @@
 # daemon. A session that came in over the tailnet stalls for the seconds it
 # takes.
 #
+# The plist install-system-daemon writes has RunAtLoad and no KeepAlive, so
+# launchd would start the daemon at boot and not again after it exits. With
+# the daemon gone the Mac is off the tailnet, and `ssh` by its tailnet name
+# fails on the LAN too. So this script adds KeepAlive to the plist after each
+# install, which writes the plist afresh, and loads the job again, because
+# launchd reads a plist only when it loads the job. An install therefore
+# starts the daemon twice, seconds apart. The same is done with no install
+# when the job is running without KeepAlive, which is a Mac set up before
+# this script added the key.
+#
 # It also installs again when launchd has the job and the job is not running.
-# The plist install-system-daemon writes has no KeepAlive, so launchd does not
-# start the daemon again after it exits, and it keeps the job either way:
-# having the job says nothing about whether tailscaled is up.
+# launchd keeps a job whose process is gone, so having the job says nothing
+# about whether tailscaled is up.
 #
 # run_ rather than run_onchange_, so it runs on every apply: what it checks is
 # on the machine, not in this file. It asks for sudo only when it has something
-# to install, and prints nothing when there is nothing to do.
+# to install or to change, and prints nothing when there is nothing to do.
 #
 # SIGNING IN IS NOT DONE HERE. It needs a person and a browser:
 # `sudo tailscale up`. The script says so while the Mac is signed out, says
@@ -55,6 +64,7 @@ fi
 FORMULA_BIN=/opt/homebrew/opt/tailscale/bin
 DAEMON=/usr/local/bin/tailscaled
 LABEL=com.tailscale.tailscaled
+PLIST=/Library/LaunchDaemons/$LABEL.plist
 BREW_LABEL=sh.brew.tailscale
 
 # Script 02 does not stop the apply when an entry fails to install, and script
@@ -90,39 +100,85 @@ fi
 
 version_of() { "$1" --version 2>/dev/null | head -1; }
 
+# What launchd says of the job, and nothing when it does not have it. Both
+# tests below read this and not the plist: the file is not readable without
+# sudo, and a key in it does nothing until the job is loaded again.
+job() { launchctl print "system/$LABEL" 2>/dev/null || true; }
+
 # Loaded and running, not only loaded. A here-string, not a pipe into grep -q:
 # under pipefail, grep leaving early can fail the pipe and read as "stopped".
 daemon_running() {
-  grep -q '^[[:space:]]*state = running' <<<"$(launchctl print "system/$LABEL" 2>/dev/null || true)"
+  grep -q '^[[:space:]]*state = running' <<<"$(job)"
+}
+
+# launchd lists the keys it loaded as, for one, "properties = keepalive |
+# runatload | inferred program".
+restarted_on_exit() {
+  grep -Eq '^[[:space:]]*properties = (.*\| )?keepalive( \||$)' <<<"$(job)"
 }
 
 want="$(version_of "$FORMULA_BIN/tailscaled")"
 have=""
 [ -x "$DAEMON" ] && have="$(version_of "$DAEMON")"
 
+install=no
 if [ "$have" != "$want" ] || ! daemon_running; then
+  install=yes
+fi
+
+if [ "$install" = yes ] || ! restarted_on_exit; then
   if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
-    echo "❌ Installing the Tailscale daemon needs sudo, and there is no terminal to prompt on." >&2
+    echo "❌ Setting up the Tailscale daemon needs sudo, and there is no terminal to prompt on." >&2
     echo "   Run 'sudo -v' first, then 'chezmoi apply' -- NOT 'sudo chezmoi apply'." >&2
     exit 1
   fi
-  if [ -z "$have" ]; then
-    echo ">> Installing the Tailscale daemon ${want}..."
-  elif [ "$have" != "$want" ]; then
-    echo ">> Replacing the Tailscale daemon ${have} with ${want}..."
+
+  if [ "$install" = yes ]; then
+    if [ -z "$have" ]; then
+      echo ">> Installing the Tailscale daemon ${want}..."
+    elif [ "$have" != "$want" ]; then
+      echo ">> Replacing the Tailscale daemon ${have} with ${want}..."
+    else
+      echo ">> The Tailscale daemon ${have} is not running. Installing it again..."
+    fi
+    # A new Mac with Apple silicon has no /usr/local/bin until something makes it.
+    sudo mkdir -p /usr/local/bin
+    sudo "$FORMULA_BIN/tailscaled" install-system-daemon
   else
-    echo ">> The Tailscale daemon ${have} is not running. Installing it again..."
+    echo ">> launchd does not start the Tailscale daemon again when it exits. Adding KeepAlive..."
   fi
-  # A new Mac with Apple silicon has no /usr/local/bin until something makes it.
-  sudo mkdir -p /usr/local/bin
-  sudo "$FORMULA_BIN/tailscaled" install-system-daemon
+
+  # Delete and then Add, because Add fails on a key that is there and Set
+  # fails on one that is not. After an install the key is never there. With
+  # no install it can be: an earlier run that stopped before the reload.
+  sudo /usr/libexec/PlistBuddy -c 'Delete :KeepAlive' "$PLIST" >/dev/null 2>&1 || true
+  sudo /usr/libexec/PlistBuddy -c 'Add :KeepAlive bool true' "$PLIST"
+
+  # The Mac is off the tailnet from the bootout until the bootstrap, so
+  # neither exit code ends the script. Stopping at a bootout that reported an
+  # error would leave the job out if it had gone through all the same, and a
+  # bootstrap that comes while launchd is still taking the old job down may
+  # be refused. Bootstrap is tried for 10 seconds, and what launchd then says
+  # of the job decides.
+  sudo launchctl bootout "system/$LABEL" || true
+  refusal=""
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    refusal="$(sudo launchctl bootstrap system "$PLIST" 2>&1)" && break
+    sleep 1
+  done
+  if [ -z "$(job)" ]; then
+    echo "❌ launchd did not load $LABEL again, so the Mac is off the tailnet." >&2
+    echo "   launchctl said: ${refusal}" >&2
+    echo "   At the console:  sudo launchctl bootstrap system $PLIST" >&2
+    exit 1
+  fi
 
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     daemon_running && break
     sleep 1
   done
   if ! daemon_running; then
-    echo "❌ $LABEL is not running after install-system-daemon." >&2
+    echo "❌ $LABEL is not running after it was loaded again." >&2
     echo "   Look at:  launchctl print system/$LABEL" >&2
     exit 1
   fi
@@ -130,7 +186,12 @@ if [ "$have" != "$want" ] || ! daemon_running; then
     echo "❌ $DAEMON is not version ${want} after install-system-daemon." >&2
     exit 1
   fi
-  echo ">> The Tailscale daemon starts at boot."
+  if ! restarted_on_exit; then
+    echo "❌ launchd still lists no keepalive for $LABEL, so it will not start it again if it exits." >&2
+    echo "   Look at:  launchctl print system/$LABEL" >&2
+    exit 1
+  fi
+  echo ">> The Tailscale daemon starts at boot, and again if it exits."
 fi
 
 # The daemon takes a moment to answer after it starts, and until it does
