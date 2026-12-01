@@ -1681,6 +1681,13 @@ and automatically; assume any committed credential was harvested within minutes.
 them first wastes the window in which rotation matters. GitHub also retains
 unreachable objects, so the old commit may remain fetchable by SHA afterwards.
 
+### If a machine is lost or stolen
+
+The steps for a lost or stolen machine, and for a drive or a machine that
+leaves the house for repair, sale or recycling, are in the 1Password secure
+note "Lost or stolen machine, and drive disposal". They are not here because
+this repo is public.
+
 ---
 
 ## Deliberately not managed
