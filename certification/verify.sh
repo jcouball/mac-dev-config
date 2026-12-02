@@ -406,6 +406,7 @@ bare_env() {
     PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -c "$1" 2>/dev/null
 }
 
+# shellcheck disable=SC2016  # $PATH is for the inner zsh to expand, not this script.
 bare_path="$(bare_env 'printf "%s" "$PATH"')"
 case "$bare_path" in
   *"/opt/homebrew/bin"*) ok "Homebrew on PATH in a shell that is not a login shell" ;;
@@ -432,6 +433,7 @@ esac
 # python3 is the probe because Homebrew links one, as a dependency of other
 # formulae, so it is the name that goes wrong when .zshrc leaves Homebrew ahead
 # of the shims. Run through `script` for the pty, as interactive_noise is below.
+# shellcheck disable=SC2016  # $(command -v python3) is for the inner zsh to run, not this script.
 interactive_python3="$(script -q /dev/null zsh -lic 'printf "python3=%s\n" "$(command -v python3)"' </dev/null 2>&1 \
   | tr -d '\r' \
   | sed -n 's/.*python3=//p' \
@@ -512,10 +514,9 @@ if [ -d "/Applications/Warp.app" ]; then
   # when Homebrew does not manage this copy, or when one of those hooks broke.
   # Report it rather than clear it here, so a broken hook shows up. Every file
   # in the bundle is checked, since Homebrew flags them all. find's exit status
-  # is checked separately, as in clear-warp-quarantine: a directory it cannot
-  # read would otherwise pass as "not quarantined".
-  flagged="$(find /Applications/Warp.app -xattrname com.apple.quarantine -print -quit)"
-  if [ $? -ne 0 ]; then
+  # is checked as well as what it prints, as in clear-warp-quarantine: a
+  # directory it cannot read would otherwise pass as "not quarantined".
+  if ! flagged="$(find /Applications/Warp.app -xattrname com.apple.quarantine -print -quit)"; then
     caution "Could not check Warp for the quarantine flag" "find failed; see the errors above"
   elif [ -n "$flagged" ]; then
     caution "Warp is still quarantined" "run ~/.local/bin/clear-warp-quarantine"

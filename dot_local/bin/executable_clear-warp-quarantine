@@ -43,10 +43,10 @@ fail_manual() {
 
 # Homebrew flags every file in the bundle, so look past the top level: a nested
 # file left flagged by an earlier failed run still needs clearing. find's exit
-# status is checked separately: a directory it cannot read would otherwise look
-# like no flag.
-flagged=$(find "$app" -xattrname com.apple.quarantine -print -quit)
-[ $? -eq 0 ] || fail_manual "Could not check $app for the quarantine flag."
+# status is checked as well as what it prints: a directory it cannot read would
+# otherwise look like no flag.
+flagged=$(find "$app" -xattrname com.apple.quarantine -print -quit) ||
+  fail_manual "Could not check $app for the quarantine flag."
 [ -n "$flagged" ] || exit 0
 
 if [ ! -d "$caskroom" ]; then
