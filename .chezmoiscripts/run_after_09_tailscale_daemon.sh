@@ -195,15 +195,19 @@ if [ "$install" = yes ] || ! restarted_on_exit; then
 fi
 
 # The daemon takes a moment to answer after it starts, and until it does
-# `tailscale status` fails. `|| true`: under pipefail a failed probe would end
-# the script at the assignment, before the next try and before the message
-# below.
+# `tailscale status` fails. A signed-in daemon then answers NoState until the
+# control server has replied, and Starting until the tunnel is up. Both pass
+# on their own, so the state is asked for again, for up to 15 seconds, until
+# it is one that stays. `|| true`: under pipefail a failed probe would end the
+# script at the assignment, before the next try and before the message below.
 state=""
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
   state="$("$FORMULA_BIN/tailscale" status --json 2>/dev/null \
             | sed -n 's/^[[:space:]]*"BackendState":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1 || true)"
-  [ -n "$state" ] && break
-  sleep 1
+  case "$state" in
+    "" | NoState | Starting) sleep 1 ;;
+    *) break ;;
+  esac
 done
 
 # Running and silent for 15 seconds is a daemon that is not working, and the
@@ -216,7 +220,8 @@ fi
 
 # Only NeedsLogin means nobody is signed in. Stopped is a Mac that was
 # disconnected, with `tailscale down`, and connects again with no browser.
-# Anything else, such as Starting, is said as it is, with no advice.
+# Anything else is said as it is, with no advice. NoState after the 15
+# seconds is a daemon still waiting for the control server's reply.
 if [ "$state" = "NeedsLogin" ]; then
   echo "!! Tailscale is not signed in on this Mac." >&2
   echo "!! Sign in, and approve the address it prints in a browser:" >&2
