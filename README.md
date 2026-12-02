@@ -41,6 +41,7 @@ they are cloned into. Issues that span more than one of them are filed there.
   - [How often to run what](#how-often-to-run-what)
 - **Why it is the way it is**
   - [Ownership decisions](#ownership-decisions)
+  - [Static check](#static-check) — what a pull request has to pass, and what that does not show
   - [Certification](#certification) — what a clean machine found
   - [Secrets](#secrets)
   - [Deliberately not managed](#deliberately-not-managed)
@@ -505,7 +506,8 @@ A tightened check counts exactly as a changed script does, because the previous
 run passed a test that no longer exists. A major macOS upgrade needs a run too,
 with no commit at all.
 
-**What does not:** the README, `record.sh`, and `prepare-base-vm.sh`. A commit
+**What does not:** the README, `record.sh`, `prepare-base-vm.sh`, and the files
+under `.github`. A commit
 that changes only those can sit on `main` until the next run takes it along.
 `certify.sh` is tested by the next run it makes.
 
@@ -698,6 +700,9 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .gitattributes                     * text=auto eol=lf
 .githooks/pre-commit               stops a commit on main or stable
 .githooks/pre-push                 stops a push to stable of a commit that was not certified
+.github/static-check.sh            the static check: render, lint and validate, applying nothing
+.github/static-check.tests.sh      its tests: a mistake of each kind makes it fail
+.github/workflows/continuous_integration.yml   runs the check on every pull request
 
 dot_Brewfile                       84 formulae, 40 casks, 49 extensions, 14 App Store apps
 dot_tool-versions                  the five pinned runtimes
@@ -1318,6 +1323,67 @@ extension list.
 The 14 App Store apps are declared in `.Brewfile` like everything else, which
 keeps one manifest rather than two. The price is that they are the only part of
 a rebuild a VM cannot prove — see below.
+
+---
+
+## Static check
+
+Every pull request to `main` has to pass a check that GitHub Actions runs on a
+macOS runner: the `main` ruleset requires the job named "Static check". It
+reads the repository and applies nothing, and it knows nothing about what any
+script does.
+
+| Step | What it looks at | What fails it |
+| --- | --- | --- |
+| render | every `*.tmpl`, with `chezmoi execute-template`, once as `neuromancer` and once as `cortex` | a template that does not render |
+| bash -n | every shell script, the rendered ones included: `*.sh`, and a file whose first line names `sh` or `bash` | a syntax error |
+| shellcheck | the same files | any finding, notes included |
+| validate | every `*.toml`, `*.json`, `*.yml` and `*.yaml`, the rendered ones included, by having chezmoi read it | a file that does not parse |
+| brew | `dot_Brewfile`, with `brew bundle list`, which installs nothing | a line Homebrew cannot read |
+
+Run it on a Mac before pushing, from the checkout being changed:
+
+```bash
+./.github/static-check.sh
+```
+
+It needs git, chezmoi, shellcheck and brew on the `PATH` and stops if one is
+missing, so that a local run and the pull request's run check the same things.
+`.Brewfile` has all of them. Rendering reads the machine it runs on: a
+template may call a program, as `.chezmoi.toml.tmpl` calls `scutil` and script
+06's calls `stat`. That is why the runner is a Mac.
+
+Every template is rendered twice because `private_authorized_keys.tmpl` has a
+branch for each Mac. Its third branch, for the user `certuser`, is rendered
+only by a certification run.
+
+An exception to a shellcheck finding is a `# shellcheck` comment beside the
+line, with its reason, as `certification/verify.sh` has.
+
+**It does not replace the certification.** A passing check says the files are
+well formed. It does not say a rebuild works: it applies nothing, and a GitHub
+runner is not a clean Mac. [Re-certify the rebuild](#re-certify-the-rebuild)
+says what needs a run before it reaches `stable`, and a change that passes
+here needs it exactly as before.
+
+**It does not replace testing the change either.** What it cannot find:
+
+- **Anything that is only wrong when it runs.**
+- **A package in `.Brewfile` that does not exist.** Homebrew reads the file
+  here and looks nothing up.
+- **A mistake in a zsh file,** `dot_zshrc` and the like. Neither `bash -n` nor
+  shellcheck reads zsh.
+- **A mistake in a bash file with no first line to tell it by,** `dot_bashrc`
+  and the like. The check goes by a file's name and first line and nothing
+  else.
+
+**The pieces.** `.github/static-check.sh` is the check.
+`.github/workflows/continuous_integration.yml` gets the newest release of
+chezmoi and of shellcheck and runs it, on pull requests to `main` and by hand
+(`gh workflow run "Continuous Integration" --ref <branch>`).
+`.github/static-check.tests.sh` shows that each kind of mistake above makes
+the check fail. chezmoi does not apply a directory in the source whose name
+begins with a dot, so none of the three reaches a Mac's home directory.
 
 ---
 
