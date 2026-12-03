@@ -98,7 +98,13 @@ fi
 # desktop Mac, or a VM without an App Store login, is a normal case, not an
 # error. It also refuses Intel Macs, which is not checked because this repo
 # only supports Apple Silicon.
-if ! pmset -g ps | grep -q "InternalBattery"; then
+#
+# pmset's answer is read whole and then searched, never piped into grep -q:
+# under pipefail, a grep -q that exits on its match while pmset is still
+# writing makes the pipeline fail, and a MacBook would be skipped as having no
+# battery. A pmset that fails stops the script.
+power_sources="$(pmset -g ps)"
+if ! grep -q "InternalBattery" <<<"$power_sources"; then
   echo ">> No internal battery; Amphetamine Power Protect is for laptops only. Skipping."
   exit 0
 fi
@@ -143,7 +149,11 @@ if [ ! -f "$PKG" ]; then
 fi
 
 # This package installs a sudoers file, so do not run it on trust alone.
-if ! pkgutil --check-signature "$PKG" | grep -q "Developer ID Installer: .*($SIGNING_TEAM)"; then
+# pkgutil's answer is read whole and then searched, for the reason given at
+# the battery check. Both have to hold, as they did when this was a pipeline:
+# pkgutil accepts the signature, and the signing team is the expected one.
+if ! signature="$(pkgutil --check-signature "$PKG")" \
+  || ! grep -q "Developer ID Installer: .*($SIGNING_TEAM)" <<<"$signature"; then
   echo "❌ The Power Protect package is not signed by team $SIGNING_TEAM. Not installing it." >&2
   exit 1
 fi

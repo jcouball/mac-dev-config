@@ -29,7 +29,12 @@ set -euo pipefail
 
 BREW="$(command -v brew || echo /opt/homebrew/bin/brew)"
 
-if pmset -g ps | grep -q "InternalBattery"; then
+# pmset's answer is read whole and then searched, never piped into grep -q:
+# under pipefail, a grep -q that exits on its match while pmset is still
+# writing makes the pipeline fail, and a MacBook would be taken for a Mac with
+# no battery. A pmset that fails stops the script.
+power_sources="$(pmset -g ps)"
+if grep -q "InternalBattery" <<<"$power_sources"; then
   export HOMEBREW_BUNDLE_BREW_SKIP="${HOMEBREW_BUNDLE_BREW_SKIP:+$HOMEBREW_BUNDLE_BREW_SKIP }tailscale"
 else
   export HOMEBREW_BUNDLE_CASK_SKIP="${HOMEBREW_BUNDLE_CASK_SKIP:+$HOMEBREW_BUNDLE_CASK_SKIP }tailscale-app"
