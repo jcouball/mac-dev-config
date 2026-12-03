@@ -537,6 +537,66 @@ fi
 # This repo does not manage Warp's settings, so there is nothing to verify
 # beyond the app being present -- see "Deliberately not managed".
 
+# Rex. Script 10 installs the app, and checks it first because nothing else
+# does: curl does not quarantine a download, so Gatekeeper never looks at the
+# app on first launch. The same three things are checked here, of the copy
+# that is installed. Each tool's answer is read whole and then searched, never
+# piped into grep -q. codesign and spctl report on stderr.
+rex_app="/Applications/Rex.app"
+rex_team="AG92C3PT77"
+rex_cli="$rex_app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+rex_link="$HOME/.local/bin/rex"
+
+if [ -d "$rex_app" ]; then
+  ok "Rex installed"
+
+  rex_details="$(codesign --display --verbose=2 "$rex_app" 2>&1 || true)"
+  if codesign --verify --deep --strict "$rex_app" 2>/dev/null \
+      && grep -qx "TeamIdentifier=$rex_team" <<<"$rex_details"; then
+    ok "Rex has a valid signature, by team $rex_team"
+  else
+    bad "Rex is not validly signed by team $rex_team" "codesign --verify --deep --strict $rex_app; codesign --display --verbose=2 $rex_app"
+  fi
+
+  if rex_assessment="$(spctl --assess --type execute -vv "$rex_app" 2>&1)" \
+      && grep -qx "source=Notarized Developer ID" <<<"$rex_assessment"; then
+    ok "Gatekeeper accepts Rex as notarized"
+  else
+    bad "Gatekeeper does not accept Rex as notarized" "spctl --assess --type execute -vv $rex_app"
+  fi
+else
+  bad "Rex not installed" "script 10 installs it"
+fi
+
+# The rex command is a link into the app bundle, which chezmoi manages. A
+# client on another Mac reaches this one by running rex over ssh, and Rex's
+# ssh lookup finds it in ~/.local/bin.
+if [ -L "$rex_link" ] && [ "$(readlink "$rex_link")" = "$rex_cli" ]; then
+  if [ -x "$rex_link" ]; then
+    ok "~/.local/bin/rex links to the rex inside Rex.app"
+  else
+    bad "~/.local/bin/rex links into Rex.app, and nothing runnable is there" "$rex_cli"
+  fi
+else
+  bad "~/.local/bin/rex is not the link into Rex.app" "chezmoi manages it: chezmoi apply"
+fi
+
+# What `ssh <host> rex ...` runs: see bare_env, above.
+bare_rex="$(bare_env 'command -v rex')"
+if [ "$bare_rex" = "$rex_link" ]; then
+  ok "rex found on PATH in a shell that is not a login shell"
+else
+  bad "rex on PATH in a shell that is not a login shell is not ~/.local/bin/rex" "found: ${bare_rex:-nothing}"
+fi
+
+# `rex version` starts no server.
+rex_version="$("$rex_link" version 2>/dev/null | head -1 || true)"
+if [[ "$rex_version" =~ ^rex\ [0-9] ]]; then
+  ok "rex runs ($rex_version)"
+else
+  bad "rex does not run" "'$rex_link version' printed: ${rex_version:-nothing}"
+fi
+
 # --- Identity --------------------------------------------------------------
 
 section "Identity"
