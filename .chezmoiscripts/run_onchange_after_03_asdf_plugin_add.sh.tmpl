@@ -33,7 +33,9 @@ while read -r plugin _; do
     ''|\#*) continue ;;
   esac
 
-  if printf '%s\n' "$installed" | grep -qx "$plugin"; then
+  # A here-string, not a pipe: under pipefail, a grep -q that exits on its
+  # match while the other side is still writing makes the pipeline fail.
+  if grep -qx "$plugin" <<<"$installed"; then
     echo ">> asdf plugin already present: $plugin"
   else
     echo ">> Adding asdf plugin: $plugin"

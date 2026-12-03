@@ -87,7 +87,14 @@ done
 # not called: this is the audit of what it did. Nothing is reported as
 # excluded, because nothing goes unchecked: the Tailscale section below fails
 # if the variant left out is installed.
-if pmset -g ps 2>/dev/null | grep -q "InternalBattery"; then
+#
+# Here and below, text is read into a variable and searched with a
+# here-string, never piped into grep -q: under pipefail, a grep -q that exits
+# on its match while the other side is still writing makes the pipeline fail,
+# and a match would be reported as none. A pmset that fails counts as no
+# battery whatever it printed, as it did when this was a pipeline.
+power_sources="$(pmset -g ps 2>/dev/null)" || power_sources=""
+if grep -q "InternalBattery" <<<"$power_sources"; then
   TAILSCALE_VARIANT=app
   export HOMEBREW_BUNDLE_BREW_SKIP="tailscale"
 else
@@ -217,7 +224,7 @@ if [ -f "$BREWFILE" ]; then
   # It installs and works on real hardware; that cannot be proven here.
   vm_exceptions='zoom'
 
-  if printf '%s\n' "$check_out" | grep -q "dependencies are satisfied"; then
+  if grep -q "dependencies are satisfied" <<<"$check_out"; then
     ok "brew bundle check satisfied$([ "$SKIP_MAS" = 1 ] && echo " (excluding $mas_count App Store apps)")"
   else
     missing_list="$(printf '%s\n' "$check_out" | grep '^→' | sed 's/^→ //')"
@@ -578,7 +585,7 @@ if sudo -n true 2>/dev/null; then
     'allowusers james@192.168.0.0/16' \
     'allowusers james@100.64.0.0/10' \
     'allowusers certuser@192.168.64.0/24'; do
-    printf '%s\n' "$effective" | grep -qxF "$want" || wrong="$wrong [$want]"
+    grep -qxF "$want" <<<"$effective" || wrong="$wrong [$want]"
   done
   allow_n="$(printf '%s\n' "$effective" | grep -c '^allowusers ' || true)"
   [ "$allow_n" -eq 3 ] || wrong="$wrong [three allowusers entries, not $allow_n]"
@@ -663,7 +670,7 @@ else
   ts_job="$(launchctl print system/com.tailscale.tailscaled 2>/dev/null || true)"
   if [ -z "$ts_job" ]; then
     bad "launchd does not have com.tailscale.tailscaled" "script 09 installs it"
-  elif printf '%s\n' "$ts_job" | grep -q '^[[:space:]]*state = running'; then
+  elif grep -q '^[[:space:]]*state = running' <<<"$ts_job"; then
     ok "launchd has com.tailscale.tailscaled, and it is running"
   else
     bad "launchd has com.tailscale.tailscaled, and it is not running" "launchctl print system/com.tailscale.tailscaled"
@@ -675,7 +682,7 @@ else
   # until the job is loaded again, and the file is not readable without sudo.
   # No job at all is reported once, above.
   if [ -n "$ts_job" ]; then
-    if printf '%s\n' "$ts_job" | grep -Eq '^[[:space:]]*properties = (.*\| )?keepalive( \||$)'; then
+    if grep -Eq '^[[:space:]]*properties = (.*\| )?keepalive( \||$)' <<<"$ts_job"; then
       ok "launchd starts com.tailscale.tailscaled again when it exits"
     else
       bad "launchd does not start com.tailscale.tailscaled again when it exits" "script 09 adds KeepAlive on the next apply"

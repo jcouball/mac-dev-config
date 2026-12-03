@@ -110,7 +110,18 @@ fi
 
 log "Enabling Remote Login..."
 
-if sudo systemsetup -getremotelogin 2>/dev/null | grep -qi 'On'; then
+# Whether Remote Login is on. systemsetup's answer is read whole and then
+# searched, never piped into grep -q: under pipefail, a grep -q that exits on
+# its match while the other side is still writing makes the pipeline fail. A
+# systemsetup that fails counts as "off" whatever it printed, as it did when
+# this was a pipeline.
+remote_login_is_on() {
+  local answer
+  answer="$(sudo systemsetup -getremotelogin 2>/dev/null)" || return 1
+  grep -qi 'On' <<<"$answer"
+}
+
+if remote_login_is_on; then
   echo "   Already enabled."
 elif sudo systemsetup -setremotelogin on 2>/dev/null; then
   echo "   Enabled."
@@ -125,7 +136,7 @@ else
   read -r _
 fi
 
-sudo systemsetup -getremotelogin 2>/dev/null | grep -qi 'On' \
+remote_login_is_on \
   || die "Remote Login is still off; certify.sh cannot reach this VM without it."
 
 # --- Report ----------------------------------------------------------------

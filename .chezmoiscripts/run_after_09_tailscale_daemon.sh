@@ -56,8 +56,12 @@ if [ "$(id -u)" -eq 0 ]; then
   exit 1
 fi
 
-# A MacBook runs the app.
-if pmset -g ps | grep -q "InternalBattery"; then
+# A MacBook runs the app. pmset's answer is read whole and then searched,
+# never piped into grep -q: under pipefail, a grep -q that exits on its match
+# while pmset is still writing makes the pipeline fail, and a MacBook would be
+# given the daemon. A pmset that fails stops the script.
+power_sources="$(pmset -g ps)"
+if grep -q "InternalBattery" <<<"$power_sources"; then
   exit 0
 fi
 
