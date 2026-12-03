@@ -19,7 +19,7 @@ they are cloned into. Issues that span more than one of them are filed there.
 | Hosts | Neuromancer — Apple M2 Max, macOS Golden Gate 27.2.1 |
 | | cortex — Apple M4, macOS Golden Gate 27.2.1 |
 | Shell | zsh + powerlevel10k |
-| Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) |
+| Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10, on trial: see [Rex](#rex)) |
 | Package manager | Homebrew — 84 formulae, 40 casks, 49 VS Code extensions, 14 App Store apps |
 | Runtimes | asdf, 5 tools |
 | Rebuild | **certified** 2026-11-21 on a clean VM, except the App Store layer |
@@ -725,10 +725,12 @@ dot_homebrew/brew.env              HOMEBREW_NO_ANALYTICS
 dot_pip/pip.conf
 dot_local/bin/executable_clear-warp-quarantine   clears Homebrew's quarantine flag from Warp
 dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tailscale entry this Mac does not run
+dot_local/bin/symlink_rex          ~/.local/bin/rex, a link to the rex inside Rex.app
 empty_dot_irbrc
 
 dot_claude/settings.json           Claude Code: plugins, model, permission mode
 dot_claude/CLAUDE.md               Claude Code: communication preferences, and how to work on each machine
+dot_claude/skills/rex/SKILL.md     Claude Code: the Rex skill, which asks the installed rex for its guide
 
 .chezmoiscripts/
   run_onchange_00_set_computer_name.sh.tmpl                        computer, host and local host names
@@ -740,6 +742,7 @@ dot_claude/CLAUDE.md               Claude Code: communication preferences, and h
   run_onchange_after_07_sshd_remote_login.sh.tmpl                  key-only sshd, then Remote Login on
   run_after_08_git_hooks_path.sh.tmpl                              points the source's git at .githooks
   run_after_09_tailscale_daemon.sh                                 the Tailscale daemon, on a Mac with no battery
+  run_after_10_install_rex.sh                                      Rex, from its publisher's disk image, when it is missing
   run_after_99_brew_bundle_check.sh                                fails the apply if a .Brewfile entry is missing
 
 certification/
@@ -1071,6 +1074,60 @@ variant is installed. Script 09 stops the apply while the app is still there.
 `tailscale ping`.** From the Mac app, `tailscale ping` to a machine that has
 just restarted fails until some other connection is made to it:
 [dev-config#7](https://github.com/jcouball/dev-config/issues/7).
+
+### Rex
+
+[Rex](https://www.superlogical.com/rex/) is a terminal with a server behind
+it. The server holds the sessions, so a terminal keeps running when its window
+closes, and a terminal opened on another machine keeps running when this Mac
+disconnects or sleeps. It is here on trial beside Warp, as the terminal and as
+the way to work on the other machines. Warp stays installed until the trial
+ends.
+
+**Both Macs get the same install**, so either can be the one typed at or the
+one reached. rama and sophon have the server only.
+
+**Script 10 installs the app**, because Rex has no Homebrew cask and is not in
+the App Store. It downloads the publisher's disk image and copies `Rex.app` to
+`/Applications` when none is there. Before copying, it checks that the app's
+signature is valid, that the signing team is Superlogical's (`AG92C3PT77`),
+and that Gatekeeper calls it notarized: curl does not quarantine a download,
+so Gatekeeper would not look at the app by itself. After that the app updates
+itself, and the script leaves an installed Rex alone. If a cask appears, the
+script is replaced by a line in `.Brewfile`.
+
+**`rex` is a link.** chezmoi manages `~/.local/bin/rex`, a link to the `rex`
+inside the app bundle, so the command follows the app through its updates.
+`~/.local/bin` is on `PATH` in every shell, and it is where Rex's ssh lookup
+finds `rex` on a Mac it connects to.
+
+**Machines connect over ssh, and nothing else.** A client runs
+`rex -S ssh://cortex ...`, which logs in with the key and `Host` block it
+already has and runs `rex` there. The first connection starts a server, which
+runs until it is stopped or the Mac restarts, with or without sessions and
+with nobody logged in at the desktop. Nothing starts it at boot:
+`rex server install` does not support macOS. No Rex network listener is
+turned on, so there is nothing for the firewall or the tailnet to allow.
+
+**Set by hand, once on each Mac, after opening the app:**
+
+- The update setting: the stable channel, and "offer only", so that nothing
+  updates until asked, as with Homebrew.
+- The other machines, each with "Add Remote Host…": `ssh://cortex` or
+  `ssh://neuromancer`, `ssh://rama` and `ssh://sophon`. The `rex hosts`
+  command keeps a list of its own, which by the publisher's documentation
+  does not reach the app.
+
+The app keeps these in its preferences (`com.superlogical.rex`) and its state
+in `~/Library/Application Support/rex`. Neither is managed here, and nor is
+Rex's config file, `~/.config/rex/init.lua`.
+
+**Never run `rex skill setup`.** It writes the agent skill and edits
+`~/.claude/settings.json`, which chezmoi manages. Both of its results are in
+this repo already: the skill is
+[dot_claude/skills/rex/SKILL.md](dot_claude/skills/rex/SKILL.md), the file
+that command writes, unchanged, and its session-start hook is in
+[dot_claude/settings.json](dot_claude/settings.json).
 
 ### Set up a client
 
