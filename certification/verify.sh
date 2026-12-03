@@ -597,6 +597,27 @@ else
   bad "rex does not run" "'$rex_link version' printed: ${rex_version:-nothing}"
 fi
 
+# Two of the app's settings, which script 10 writes when it installs Rex.
+# `defaults read` prints a boolean as 1 or 0, and fails for a key that is not
+# set, which reads here as the app's default.
+rex_updates="$(defaults read com.superlogical.rex RexAppUpdateAutomation 2>/dev/null || true)"
+if [ "$rex_updates" = "download" ]; then
+  ok "Rex offers its updates and does not install them unasked"
+else
+  bad "Rex's update setting is not 'download'" "found: ${rex_updates:-not set, so the app installs updates unasked}. In the app, turn off \"Install updates automatically\"."
+fi
+
+# The app rewrites its hook in ~/.claude/settings.json and its skill to match
+# this setting. The repo has the form it writes when the setting is on.
+# On is also the app's default, but a key that is not set fails here: script
+# 10 writes it, so a missing key means the script's write did not happen.
+rex_naming="$(defaults read com.superlogical.rex rex.agents.names-sessions 2>/dev/null || true)"
+if [ "$rex_naming" = "1" ]; then
+  ok "Rex's \"Let agents name sessions\" is on, as the hook and the skill in the repo have it"
+else
+  bad "Rex's \"Let agents name sessions\" is not on" "found: ${rex_naming:-not set}. If it is off, the app will rewrite ~/.claude/settings.json and the rex skill. Turn it on in Settings > Integrations > Agent Behavior."
+fi
+
 # --- Identity --------------------------------------------------------------
 
 section "Identity"
