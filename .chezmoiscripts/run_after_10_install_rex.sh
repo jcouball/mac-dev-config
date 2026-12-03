@@ -19,9 +19,54 @@
 # team is checked instead of a checksum, because the address always serves
 # the newest release and a checksum would break on every one.
 #
+# SOME OF THE APP'S SETTINGS ARE WRITTEN WHEN IT IS INSTALLED, into its
+# preferences, before it has ever been opened. The app keeps what it finds
+# there: tried on cortex on 2026-12-03, with each of the first two keys.
+#
+#   RexAppUpdateAutomation = download   Updates are downloaded and offered,
+#                                       and none installs until asked. The
+#                                       app's default installs them.
+#   rex.agents.names-sessions = true    "Let agents name sessions" on, so an
+#                                       agent labels its session after its
+#                                       task. When it starts, and when the
+#                                       setting changes, the app rewrites its
+#                                       session-start hook in
+#                                       ~/.claude/settings.json and its skill,
+#                                       ~/.claude/skills/rex/SKILL.md, to
+#                                       match this setting. chezmoi manages
+#                                       both, and the repo has the form the
+#                                       app writes when it is on. On is the
+#                                       app's default, and it is written all
+#                                       the same, so the files and the
+#                                       setting agree by more than a default.
+#                                       With it off, the app changes both
+#                                       files and chezmoi asks about them at
+#                                       the next apply.
+#
+#   Workspace.tabStyle = vertical       The tabs in a column at the left of
+#   Workspace.sidebarPosition = left    the window, not in a row along the
+#                                       top. A preference, and nothing here
+#                                       depends on it. These are the two keys
+#                                       that changed when the layout was
+#                                       chosen in the app. Writing them before
+#                                       a first launch has not been tried.
+#   Workspace.appIcon = vibe            The app's icon, and where it shows: in
+#   Workspace.appIconVisibility         the menu bar and not in the Dock. A
+#     = menuBarOnly                     preference too, found and untried in
+#                                       the same way.
+#   Workspace.terminalFontName          The terminal's font, which has to be a
+#     = MesloLGS NF                     Nerd Font for the prompt's symbols to
+#                                       draw: the one this repo installs, and
+#                                       the one Warp was set to by hand. Found
+#                                       and untried in the same way.
+#
+# They are written only here, with the install. On a Mac that has Rex, the
+# settings are the app's to keep, and verify.sh says when one of the first
+# two has moved. It does not look at the layout, the icon or the font.
+#
 # NOTHING ELSE IS SET UP HERE. The `rex` command is a link chezmoi manages,
 # ~/.local/bin/rex, into the app bundle. The agent skill is a file chezmoi
-# manages. The app's own settings are set by hand: the README lists them.
+# manages. The remote hosts are added by hand: the README says how.
 #
 # run_ and not run_onchange_, so it runs on every apply, as scripts 08 and 09
 # do. Nothing in the repo changes when the app goes missing, so an onchange
@@ -49,6 +94,8 @@ APP="/Applications/Rex.app"
 DMG_URL="https://blob.superlogical.com/download/rex-app/stable/latest.dmg"
 # The Developer ID team of Superlogical, Inc.
 SIGNING_TEAM="AG92C3PT77"
+# Where the app keeps its settings.
+PREFS_DOMAIN="com.superlogical.rex"
 
 # Said nothing about, because this is every apply but the first.
 if [ -d "$APP" ]; then
@@ -120,7 +167,18 @@ if ! check_app "$STAGED"; then
   exit 1
 fi
 
+# The settings: see the top of this file. They are written before the app is
+# put in place, because an apply that finds Rex.app does nothing more. A write
+# that fails stops the script here, with no Rex.app, and the next apply does
+# all of it again.
+defaults write "$PREFS_DOMAIN" RexAppUpdateAutomation download
+defaults write "$PREFS_DOMAIN" rex.agents.names-sessions -bool true
+defaults write "$PREFS_DOMAIN" Workspace.tabStyle vertical
+defaults write "$PREFS_DOMAIN" Workspace.sidebarPosition left
+defaults write "$PREFS_DOMAIN" Workspace.appIcon vibe
+defaults write "$PREFS_DOMAIN" Workspace.appIconVisibility menuBarOnly
+defaults write "$PREFS_DOMAIN" Workspace.terminalFontName "MesloLGS NF"
+
 mv "$STAGED" "$APP"
 
-echo ">> Rex installed. Open it once and set it up as \"Rex\" in the README says:"
-echo "   the update setting, and the remote hosts."
+echo ">> Rex installed. Open it once and add the remote hosts, as \"Rex\" in the README says."

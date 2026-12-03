@@ -1109,22 +1109,60 @@ with nobody logged in at the desktop. Nothing starts it at boot:
 `rex server install` does not support macOS. No Rex network listener is
 turned on, so there is nothing for the firewall or the tailnet to allow.
 
-**Set by hand, once on each Mac, after opening the app:**
+**Script 10 writes five settings when it installs the app**, into the app's
+preferences (`com.superlogical.rex`), before the app is first opened. The app
+keeps what it finds there.
 
-- The update setting: the stable channel, and "offer only", so that nothing
-  updates until asked, as with Homebrew.
-- The other machines, each with "Add Remote Host…": `ssh://cortex` or
-  `ssh://neuromancer`, `ssh://rama` and `ssh://sophon`. The `rex hosts`
-  command keeps a list of its own, which by the publisher's documentation
-  does not reach the app.
+- Updates are downloaded and offered, and none installs until asked, as with
+  Homebrew (`RexAppUpdateAutomation` is `download`). In the app this is
+  "Install updates automatically" off. The app has no setting for a channel:
+  the script downloads the stable release.
+- "Let agents name sessions" is on (`rex.agents.names-sessions` is true), so
+  an agent labels its session after the task it is working on. This one has
+  to agree with the repo. When it starts, and when the setting changes, the
+  app rewrites its session-start hook in `~/.claude/settings.json` and its
+  skill, `~/.claude/skills/rex/SKILL.md`, to match the setting. The repo has
+  both in the form the app writes when the setting is on. With the setting
+  off, the app changes both files and the next `chezmoi apply` asks about
+  them. To stop agents naming sessions, four things change in one pull
+  request: the two files, copied from a Mac after the setting is turned off
+  there (each gains `--feature-session-naming=false` on one line); the value
+  script 10 writes, to false; and the value `verify.sh` expects, to 0. Turn
+  the setting off on the other Mac once that is applied.
 
-The app keeps these in its preferences (`com.superlogical.rex`) and its state
-in `~/Library/Application Support/rex`. Neither is managed here, and nor is
-Rex's config file, `~/.config/rex/init.lua`.
+- The tabs are in a column at the left of the window, not in a row along the
+  top (`Workspace.tabStyle` is `vertical` and `Workspace.sidebarPosition` is
+  `left`). This is a preference and nothing depends on it. Unlike the first
+  two, writing it before a first launch has not been tried: if a new install
+  opens with the tabs along the top, set it in the app.
+- The app's icon is "Vibe", and it shows in the menu bar and not in the Dock
+  (`Workspace.appIcon` is `vibe` and `Workspace.appIconVisibility` is
+  `menuBarOnly`). Also a preference, and also untried before a first launch.
+  Both are under Settings > General.
+- The terminal font is `MesloLGS NF` (`Workspace.terminalFontName`), the Nerd
+  Font this repo installs, which the prompt's symbols need. Untried before a
+  first launch as well: if the prompt shows boxes where its symbols should
+  be, set it under Settings > Terminal > Typography.
+
+The script writes them only with the install, and `verify.sh` checks the
+first two. On a Mac that already has Rex, change them in the app: the update
+setting where the app shows its updates, and session naming in Settings >
+Integrations > Agent Behavior.
+
+**Set by hand, once on each Mac, after opening the app:** the other machines,
+each with "Add Remote Host…" from the command palette: `ssh://cortex` or
+`ssh://neuromancer`, `ssh://rama` and `ssh://sophon`. The `rex hosts` command
+keeps a list of its own, which by the publisher's documentation does not
+reach the app.
+
+The app keeps its state in `~/Library/Application Support/rex`. That and the
+rest of its preferences are not managed here, and nor is Rex's config file,
+`~/.config/rex/init.lua`.
 
 **Never run `rex skill setup`.** It writes the agent skill and edits
-`~/.claude/settings.json`, which chezmoi manages. Both of its results are in
-this repo already: the skill is
+`~/.claude/settings.json`, which chezmoi manages. The app does the same each
+time it starts, and writes what the repo has while the setting above is on.
+Both results are in this repo already: the skill is
 [dot_claude/skills/rex/SKILL.md](dot_claude/skills/rex/SKILL.md), the file
 that command writes, unchanged, and its session-start hook is in
 [dot_claude/settings.json](dot_claude/settings.json).
