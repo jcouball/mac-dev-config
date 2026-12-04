@@ -32,13 +32,13 @@ jobs:
 
       # The newest release of each. Put first on the PATH, ahead of whatever
       # the runner image has. Homebrew itself is the runner's.
-      - name: Install the newest chezmoi and shellcheck
+      - name: Install the newest chezmoi, shellcheck and lychee
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tools="$RUNNER_TEMP/tools"
-          mkdir -p "$tools/chezmoi" "$tools/shellcheck"
+          mkdir -p "$tools/chezmoi" "$tools/shellcheck" "$tools/lychee"
           gh release download --repo twpayne/chezmoi \
             --pattern 'chezmoi_*_darwin_arm64.tar.gz' --dir "$tools"
           tar -xzf "$tools"/chezmoi_*_darwin_arm64.tar.gz -C "$tools/chezmoi"
@@ -46,10 +46,16 @@ jobs:
             --pattern 'shellcheck-v*.darwin.aarch64.tar.xz' --dir "$tools"
           tar -xJf "$tools"/shellcheck-v*.darwin.aarch64.tar.xz -C "$tools/shellcheck" \
             --strip-components=1
+          gh release download --repo lycheeverse/lychee \
+            --pattern 'lychee-aarch64-apple-darwin.tar.gz' --dir "$tools"
+          tar -xzf "$tools/lychee-aarch64-apple-darwin.tar.gz" -C "$tools/lychee" \
+            --strip-components=1
           echo "$tools/chezmoi" >>"$GITHUB_PATH"
           echo "$tools/shellcheck" >>"$GITHUB_PATH"
+          echo "$tools/lychee" >>"$GITHUB_PATH"
           "$tools/chezmoi/chezmoi" --version
           "$tools/shellcheck/shellcheck" --version
+          "$tools/lychee/lychee" --version
           brew --version
 
       - name: Static check
