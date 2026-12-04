@@ -99,6 +99,10 @@ Afterwards, by hand — the parts a script cannot do:
    [Set up a client](#set-up-a-client).
 5. **Sign in to Tailscale.** The rebuild installs it, and the Mac is not on
    the tailnet until someone signs in — see [Tailscale](#tailscale).
+6. **Grant the terminal that runs `topgrade` App Management or Full Disk
+   Access.** A rebuild restores neither. Both are grants made by hand in
+   System Settings, for Warp as much as for Rex. The steps for Rex are in
+   [Full Disk Access in a Rex terminal](#full-disk-access-in-a-rex-terminal).
 
 ### Why three commands and not one
 
@@ -321,6 +325,14 @@ both — be sure.
 topgrade --dry-run
 topgrade
 ```
+
+Run it in a terminal that has App Management or Full Disk Access, or the
+upgrade of a cask whose app `root` owns fails. Neither comes with a terminal.
+Each is a grant made by hand under System Settings > Privacy & Security, and
+a rebuilt Mac has none. On Neuromancer and cortex, Warp has Full Disk Access.
+A Rex terminal has it once the grants in
+[Full Disk Access in a Rex terminal](#full-disk-access-in-a-rex-terminal)
+are made.
 
 #### Find out what drifted
 
@@ -1173,6 +1185,107 @@ Both results are in this repo already: the skill is
 [dot_claude/skills/rex/SKILL.md](dot_claude/skills/rex/SKILL.md), the file
 that command writes, unchanged, and its session-start hook is in
 [dot_claude/settings.json](dot_claude/settings.json).
+
+### Full Disk Access in a Rex terminal
+
+A command run in a Rex terminal can read macOS's protected folders only when
+the Rex server behind the terminal has Full Disk Access. The same grant lets
+the command replace an app in `/Applications`, because Full Disk Access
+includes App Management.
+
+`topgrade` needs App Management and no more. With `greedy_cask` on, Homebrew
+upgrades the apps that update themselves, and by the cask question in
+[Homebrew's FAQ](https://docs.brew.sh/FAQ) it needs App Management or Full
+Disk Access to replace an app that another user owns. Google Chrome is one:
+`root` owns `/Applications/Google Chrome.app` on both Macs. By the same
+answer, an app the account owns upgrades without either grant. `sudo` does
+not get around the check.
+
+Full Disk Access is what is granted here, because Rex terminals are also
+wanted for commands that read the protected folders. App Management alone
+was not tried for either entry in the table below. Someone who wants only
+the upgrades should try that first: it is the narrower grant, and with
+`sshd-keygen-wrapper` the difference reaches every ssh login.
+
+Which grant the server uses depends on what started it, so a Mac that is
+both typed at and reached from other machines needs two. Both are set by
+hand, once on each Mac, under System Settings > Privacy & Security > Full
+Disk Access:
+
+| Server started by | How `ps` shows it | Grant it needs |
+| --- | --- | --- |
+| The Rex app on this Mac | a path through `Rex Server.app` | Rex Server |
+| A connection from another machine | a bare `rex server run` | `sshd-keygen-wrapper` |
+
+`sshd-keygen-wrapper` is the entry macOS uses for anything started from an
+ssh login, and it is in the list already, switched off. If Rex Server is not
+in the list, add it with `+` from
+`~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app`.
+macOS ties the grant to the app's identifier (`com.superlogical.rex.server`)
+and signing team, not to the path, so it should carry over when the app
+installs a newer server. That has not been seen across an update yet.
+
+A grant to Rex, the app in `/Applications`, does nothing for a terminal. The
+app's own "Grant System Permissions…" dialog says otherwise.
+
+After a restart the server is the second kind whenever Rex is open on
+another machine. Nothing starts Rex at boot, and the Rex app on the other
+machine redials its remote hosts by itself, so it starts the server here once
+the disk is unlocked. Opening the Rex app on this Mac afterwards attaches to
+that server and does not replace it.
+
+**To check a terminal,** run these in it:
+
+```bash
+ps -axo command | grep "rex server run"
+ls ~/Library/Safari
+```
+
+The first says which kind of server is running. The second lists files when
+Full Disk Access applies and prints `Operation not permitted` when it does
+not.
+
+**Restart the server after changing a switch.** Run "Restart Server…" from
+the command palette of the Rex app on this Mac, with Rex quit on the other
+machines so that none of them starts the server first. Every trial below
+restarted the server after a change, so whether a running server picks one
+up is not known. The `sshd-keygen-wrapper` switch was only tried with a
+restart of the Mac after it.
+
+**The cost of `sshd-keygen-wrapper`** is that every ssh login to this Mac has
+Full Disk Access, not only a Rex session. A login can read Mail, Messages,
+Safari's data and the Time Machine backups, and can replace apps. Logins are
+key-only, so the grant adds to what a stolen key or an agent working over ssh
+can reach. Without the grant, Full Disk Access after a restart needs someone
+at the Mac, who quits Rex on the other machines and then starts the server
+from the Rex app here.
+
+All of this was tried on cortex on 2026-12-04, with macOS 27.2.1 and Rex
+1.0.1:
+
+- With no grant, `topgrade` in a Rex terminal failed on `google-chrome` with
+  "your terminal does not have App Management permissions". The same run in
+  Warp, which has Full Disk Access, succeeded.
+- With the app-started server, Rex Server on and Rex off gave access. Rex on
+  and Rex Server off did not, with `sshd-keygen-wrapper` on both times.
+- With a connection-started server, Rex and Rex Server on and
+  `sshd-keygen-wrapper` off gave no access.
+- With Rex Server and `sshd-keygen-wrapper` on and Rex off, cortex was
+  restarted and unlocked over ssh. A Rex session from Neuromancer, with
+  nobody logged in at cortex's desktop, had access.
+
+On Neuromancer both grants are on as well. Only the app-started server was
+tried there, and it had access. A connection-started server could not be
+tried: no other machine holds a key that logs in to Neuromancer.
+
+**A cask upgrade that fails this way leaves the app empty.** Homebrew moves
+the app's contents to a backup before it finds it cannot finish, and cannot
+move them back, so `/Applications/<name>.app` is left holding an empty
+`Contents` directory. Each further attempt adds another backup directory
+under `/opt/homebrew/Caskroom/<cask>/<version>/`. To repair it, run
+`brew upgrade --cask <cask>` in a terminal that has App Management or Full
+Disk Access. That installs the new version and removes the old version's
+directory, backups included.
 
 ### Set up a client
 
