@@ -32,7 +32,7 @@ jobs:
 
       # The newest release of each. Put first on the PATH, ahead of whatever
       # the runner image has. Homebrew itself is the runner's.
-      - name: Install the newest chezmoi, shellcheck and lychee
+      - name: Install the newest chezmoi, shellcheck, lychee and markdownlint
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -56,6 +56,8 @@ jobs:
           "$tools/chezmoi/chezmoi" --version
           "$tools/shellcheck/shellcheck" --version
           "$tools/lychee/lychee" --version
+          npm install --global --no-fund --no-audit markdownlint-cli
+          markdownlint --version
           brew --version
 
       - name: Static check

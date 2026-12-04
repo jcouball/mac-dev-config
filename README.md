@@ -67,7 +67,8 @@ they are cloned into. Issues that span more than one of them are filed there.
   - [The stack](#the-stack): the layers, and who owns what
   - [Repository layout](#repository-layout): every file, and two path traps
   - [Which shell](#which-shell)
-  - [Remote access over SSH](#remote-access-over-ssh): key-only logins from the LAN and the tailnet
+  - [Remote access over SSH](#remote-access-over-ssh): key-only logins from the
+    LAN and the tailnet
     - [After a restart](#after-a-restart)
     - [Tailscale](#tailscale)
     - [Rex](#rex)
@@ -83,7 +84,8 @@ they are cloned into. Issues that span more than one of them are filed there.
   - [How often to run what](#how-often-to-run-what)
 - **Why it is the way it is**
   - [Ownership decisions](#ownership-decisions)
-  - [Static check](#static-check): what a pull request has to pass, and what that does not show
+  - [Static check](#static-check): what a pull request has to pass, and what
+    that does not show
   - [Certification](#certification): what a clean machine found
   - [Secrets](#secrets)
   - [Deliberately not managed](#deliberately-not-managed)
@@ -928,9 +930,10 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .chezmoiignore                     keeps the ignored files out of the home directory
 .gitattributes                     * text=auto eol=lf
 .lychee.toml                       how the static check has lychee read links: offline, headings checked
+.markdownlint.yml                  the rules the static check has markdownlint apply
 .githooks/pre-commit               stops a commit on main or stable
 .githooks/pre-push                 stops a push to stable of a commit that was not certified
-.github/static-check.sh            the static check: render, lint, validate and check links, applying nothing
+.github/static-check.sh            the static check: render, lint, validate, and check Markdown, applying nothing
 .github/static-check.tests.sh      its tests: a mistake of each kind makes it fail
 .github/workflows/continuous_integration.yml   runs the check on every pull request
 
@@ -988,9 +991,9 @@ certification/
 `README.md`, `LICENSE.txt`, `sshd-mac.conf` and `certification/` would all be
 written into the home directory; all four are in `.chezmoiignore`. This is not
 hypothetical. `README.md` was missing from that list for a long time, and
-`~/README.md` was a copy of this file without anyone noticing. Dot-prefixed source entries are
-ignored by chezmoi automatically, which is why real dotfiles need the `dot_`
-prefix.
+`~/README.md` was a copy of this file without anyone noticing. Dot-prefixed
+source entries are ignored by chezmoi automatically, which is why real
+dotfiles need the `dot_` prefix.
 
 **The `after_` attribute is required, not stylistic.** chezmoi applies targets in
 ASCII order of target name, and a script's target name includes its
@@ -1075,8 +1078,9 @@ the runtimes exist, so an unguarded `eval "$(brew shellenv)"` or
 ## Remote access over SSH
 
 Each Mac can be reached over ssh from the other, and from any machine on the
-LAN or the tailnet that holds its key. A session logs in as `james`, an administrator, so a
-login is close to full control of the machine. Three things limit who gets one,
+LAN or the tailnet that holds its key. A session logs in as `james`, an
+administrator, so a login is close to full control of the machine. Three
+things limit who gets one,
 the same three [ubuntu-dev-config](https://github.com/jcouball/ubuntu-dev-config)
 and [windows-dev-config](https://github.com/jcouball/windows-dev-config) use:
 
@@ -1780,6 +1784,7 @@ again on the result.
 | validate | every `*.toml`, `*.json`, `*.yml` and `*.yaml`, the rendered ones included, by having chezmoi read it | a file that does not parse |
 | brew | `dot_Brewfile`, with `brew bundle list`, which installs nothing | a line Homebrew cannot read |
 | links | every `*.md`, with [lychee](https://lychee.cli.rs), as `.lychee.toml` says | a link to a file that is not in the repo, or to a heading its file does not have |
+| markdown | every `*.md` but the agent files, with [markdownlint](https://github.com/DavidAnson/markdownlint), as `.markdownlint.yml` says | any finding: a line over 90 characters outside a table or a code block, a code block with no language, a heading level skipped, and the rest of its rules |
 
 Run it on a Mac before pushing, from the checkout being changed:
 
@@ -1787,10 +1792,10 @@ Run it on a Mac before pushing, from the checkout being changed:
 ./.github/static-check.sh
 ```
 
-It needs git, chezmoi, shellcheck, zsh, brew and lychee on the `PATH` and
-stops if one is missing, so that a local run and the pull request's run check
-the same things. `.Brewfile` has git, chezmoi, shellcheck and lychee, and zsh
-is macOS's own.
+It needs git, chezmoi, shellcheck, zsh, brew, lychee and markdownlint on the
+`PATH` and stops if one is missing, so that a local run and the pull request's
+run check the same things. `.Brewfile` has git, chezmoi, shellcheck, lychee and
+markdownlint (as `markdownlint-cli`), and zsh is macOS's own.
 Rendering reads the machine it runs on. A template may call a program, as
 `.chezmoi.toml.tmpl` calls `scutil` and script 06's calls `stat`. That is why
 the runner is a Mac.
@@ -1801,6 +1806,11 @@ only by a certification run.
 
 An exception to a shellcheck finding is a `# shellcheck` comment beside the
 line, with its reason, as `certification/verify.sh` has.
+
+The markdown step leaves out the agent files: any `CLAUDE.md`, and everything
+under `dot_claude`. They are copied between the config repos or written by a
+tool, and their layout is not this repo's to change. Their links are still
+checked.
 
 **It does not replace the certification.** A passing check says the files are
 well formed. It does not say a rebuild works, because it applies nothing, and a
@@ -1822,11 +1832,14 @@ it reaches `stable`, and a change that passes here needs it as before.
 
 **The pieces.** `.github/static-check.sh` is the check.
 `.github/workflows/continuous_integration.yml` gets the newest release of
-chezmoi, of shellcheck and of lychee and runs it, on pull requests to `main` and by hand
+chezmoi, of shellcheck, of lychee and of markdownlint and runs it, on pull
+requests to `main` and by hand
 (`gh workflow run "Continuous Integration" --ref <branch>`).
 `.github/static-check.tests.sh` shows that each kind of mistake above makes
-the check fail. chezmoi does not apply a directory in the source whose name
-begins with a dot, so none of the three reaches a Mac's home directory.
+the check fail. `.lychee.toml` and `.markdownlint.yml` hold the settings of
+the two Markdown steps. chezmoi does not apply a file or a directory in the
+source whose name begins with a dot, so none of these reaches a Mac's home
+directory.
 
 ---
 
