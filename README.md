@@ -2093,7 +2093,9 @@ this repo is public.
 
 ## Deliberately not managed
 
-- **Secrets and keys.** 1Password holds them; `op` reads them at render time.
+- **Secrets and keys.** 1Password holds them, and nothing in this repo reads
+  it: the keys are made or copied by hand. [Secrets](#secrets) says how a
+  secret would be handled if a file needed one.
 - **Warp's settings.** Warp writes them to `~/.warp/settings.toml` and carries
   some of them between devices with its own Settings Sync, but not the terminal
   font. The file is not managed here: Warp is being replaced by another
@@ -2115,8 +2117,6 @@ this repo is public.
 - **Signing in to Tailscale.** It needs a person and a browser. The repo
   installs the right variant and starts the daemon:
   [Tailscale](#tailscale) has the by-hand part.
-- **Anything you'd reinstall in under a minute.** This repo is for what is
-  painful to reconstruct, not an inventory.
 
 ---
 
