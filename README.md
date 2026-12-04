@@ -1,14 +1,14 @@
 # mac-dev-config
 
-Configuration for two Macs, **Neuromancer** and **cortex**, used for Ruby, Go
+Configuration for two Macs, Neuromancer and cortex, used for Ruby, Go
 and JRuby development. Managed with [chezmoi](https://chezmoi.io).
 
 Companion to [jcouball/windows-dev-config](https://github.com/jcouball/windows-dev-config)
 (Windows 11) and [jcouball/ubuntu-dev-config](https://github.com/jcouball/ubuntu-dev-config)
-(Ubuntu). This repo is scoped to one operating system deliberately: no OS
-templating, every file is simply the file. The cost is that `.gitconfig`,
+(Ubuntu). This repo is scoped to one operating system deliberately, so no file
+is templated by operating system. The cost is that `.gitconfig`,
 `.tool-versions` and `topgrade.toml` now exist in more than one repo and will
-drift; the benefit is that nothing here needs a conditional.
+drift. The benefit is that nothing here needs a conditional.
 
 The three are worked on together in
 [jcouball/dev-config](https://github.com/jcouball/dev-config), the workspace
@@ -16,21 +16,21 @@ they are cloned into. Issues that span more than one of them are filed there.
 
 | | |
 | --- | --- |
-| Hosts | Neuromancer — Apple M2 Max, macOS Golden Gate 27.2.1 |
-| | cortex — Apple M4, macOS Golden Gate 27.2.1 |
+| Hosts | Neuromancer: Apple M2 Max, macOS Golden Gate 27.2.1 |
+| | cortex: Apple M4, macOS Golden Gate 27.2.1 |
 | Shell | zsh + powerlevel10k |
-| Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10, on trial: see [Rex](#rex)) |
-| Package manager | Homebrew — 84 formulae, 40 casks, 49 VS Code extensions, 14 App Store apps |
+| Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10 and on trial, as [Rex](#rex) says) |
+| Package manager | Homebrew: 84 formulae, 40 casks, 49 VS Code extensions, 14 App Store apps |
 | Runtimes | asdf, 5 tools |
-| Rebuild | **certified** 2026-11-21 on a clean VM, except the App Store layer |
+| Rebuild | certified 2026-11-21 on a clean VM, except the App Store layer |
 
 ---
 
 ## Contents
 
 - **Do something**
-  - [Rebuild from nothing](#rebuild-from-nothing) — the emergency procedure
-  - [Playbooks](#playbooks) — everyday tasks, grouped by the layer that owns them
+  - [Rebuild from nothing](#rebuild-from-nothing): the emergency procedure
+  - [Playbooks](#playbooks): everyday tasks, grouped by the layer that owns them
     - [Layer 2 — applications and core tools](#layer-2--applications-and-core-tools)
       - [Install an application](#install-an-application)
       - [Uninstall an application](#uninstall-an-application)
@@ -64,10 +64,10 @@ they are cloned into. Issues that span more than one of them are filed there.
       - [Why not copy and paste](#why-not-copy-and-paste)
 - **Understand it**
   - [System tools vs project runtimes](#system-tools-vs-project-runtimes)
-  - [The stack](#the-stack) — the layers, and who owns what
-  - [Repository layout](#repository-layout) — every file, and two path traps
+  - [The stack](#the-stack): the layers, and who owns what
+  - [Repository layout](#repository-layout): every file, and two path traps
   - [Which shell](#which-shell)
-  - [Remote access over SSH](#remote-access-over-ssh) — key-only logins from the LAN and the tailnet
+  - [Remote access over SSH](#remote-access-over-ssh): key-only logins from the LAN and the tailnet
     - [After a restart](#after-a-restart)
     - [Tailscale](#tailscale)
     - [Rex](#rex)
@@ -79,12 +79,12 @@ they are cloned into. Issues that span more than one of them are filed there.
     - [Change the primary development machine](#change-the-primary-development-machine)
     - [Change sshd's settings](#change-sshds-settings)
     - [Turn Remote Login off](#turn-remote-login-off)
-  - [Recreating this repo from scratch](#recreating-this-repo-from-scratch) — not the machine
+  - [Recreating this repo from scratch](#recreating-this-repo-from-scratch): not the machine
   - [How often to run what](#how-often-to-run-what)
 - **Why it is the way it is**
   - [Ownership decisions](#ownership-decisions)
-  - [Static check](#static-check) — what a pull request has to pass, and what that does not show
-  - [Certification](#certification) — what a clean machine found
+  - [Static check](#static-check): what a pull request has to pass, and what that does not show
+  - [Certification](#certification): what a clean machine found
   - [Secrets](#secrets)
   - [Deliberately not managed](#deliberately-not-managed)
   - [Small gotchas](#small-gotchas)
@@ -111,7 +111,7 @@ chezmoi init --apply --branch stable jcouball/mac-dev-config
 `stable` is the branch that holds the last certified commit;
 [Main and stable](#main-and-stable) says how it moves.
 
-Step 3 asks one question — what this machine is called — and then does the rest:
+Step 3 asks one question, what this machine is called, and then does the rest:
 the Brewfile, the runtimes, every config file, the JDK link, and Remote Login
 restricted to keys.
 
@@ -121,26 +121,26 @@ do with this repo.
 
 **Sign in to iCloud and the App Store first**, if you want the App Store apps.
 They are separate sign-ins and only the second satisfies `mas`. Skipping it
-costs nothing else: the run completes, and the 14 App Store entries can be
+costs nothing else. The run completes, and the 14 App Store entries can be
 picked up later with `brew-bundle-this-mac --file="$HOME/.Brewfile"`.
 
-Afterwards, by hand — the parts a script cannot do:
+Afterwards, do by hand the parts a script cannot do:
 
 1. **Redo Warp's settings.** Warp is installed by `.Brewfile`, but this repo
    does not manage its settings. Sign in to Warp, and its own Settings Sync
-   brings back the settings it carries. The terminal font is not one of them:
+   brings back the settings it carries. The terminal font is not one of them.
    Warp keeps it on the device, so a rebuilt machine starts with Warp's default
-   font. Set Terminal font to `MesloLGS NF` under Settings, Appearance, Text —
-   see [Deliberately not managed](#deliberately-not-managed).
+   font. Set Terminal font to `MesloLGS NF` under Settings > Appearance > Text.
+   See [Deliberately not managed](#deliberately-not-managed).
 2. **Sign in to 1Password** and enable its CLI integration, if you use the
-   `op`-templated files — see [Secrets](#secrets).
+   `op`-templated files. See [Secrets](#secrets).
 3. **Sign in to Telegram** by scanning its QR code from the phone app.
 4. **Copy in the SSH keys this Mac logs in with.** The rebuilt Mac accepts
    logins at once, because its public key is in this repo. To log in to the
-   other machines it needs their private keys from 1Password — see
+   other machines it needs their private keys from 1Password. See
    [Set up a client](#set-up-a-client).
 5. **Sign in to Tailscale.** The rebuild installs it, and the Mac is not on
-   the tailnet until someone signs in — see [Tailscale](#tailscale).
+   the tailnet until someone signs in. See [Tailscale](#tailscale).
 6. **Grant the terminal that runs `topgrade` App Management or Full Disk
    Access.** A rebuild restores neither. Both are grants made by hand in
    System Settings, for Warp as much as for Rex. The steps for Rex are in
@@ -152,26 +152,26 @@ There was a `provision.sh` here, fetched with `curl | sh`. It is gone, and the
 reason is worth keeping.
 
 A hosted bootstrap script has to be delivered by `raw.githubusercontent.com`,
-which **caches for about five minutes**. Fix the script, push, rebuild, and the
-machine fetches the previous version — so it fails for the reason you just
+which caches for about five minutes. Fix the script, push, rebuild, and the
+machine fetches the previous version, so it fails for the reason you just
 eliminated, with a log byte-identical to the last run. That cost a full
 certification cycle.
 
-`chezmoi init` clones over **git**, which has no cache. What the machine gets is
+`chezmoi init` clones over git, which has no cache. What the machine gets is
 always what was last pushed. The bootstrap also stops depending on a script this
-repo hosts: the only `curl` left points at Homebrew's own installer, which is
-their problem to keep working, not yours.
+repo hosts. The only `curl` left points at Homebrew's own installer, which is
+Homebrew's to keep working, not yours.
 
 It also matches [windows-dev-config](https://github.com/jcouball/windows-dev-config),
-whose bootstrap is the same shape — install chezmoi, then `chezmoi init --apply`
-— so the two repos are rebuilt the same way on both platforms.
+whose bootstrap has the same shape: install chezmoi, then `chezmoi init --apply`.
+So the two repos are rebuilt the same way on both platforms.
 
 The cost is one command becoming three. In an emergency that is arguably the
-better trade: three short commands you can retype from memory beat one long URL
-that has to be transcribed exactly.
+better trade, because three short commands you can retype from memory beat one
+long URL that has to be transcribed exactly.
 
-This path is **certified** — run end to end on a clean macOS VM, as a user who
-is not `james`, from nothing but a fresh macOS install. See
+This path is certified. It was run end to end on a clean macOS VM, as a user
+who is not `james`, from nothing but a fresh macOS install. See
 [Certification](#certification) for what that took and what it cannot cover.
 
 ---
@@ -193,15 +193,15 @@ chezmoi re-add ~/.Brewfile
 # then commit it on a branch and open a pull request: see "Main and stable"
 ```
 
-`brew bundle dump` rewrites `~/.Brewfile` from what is actually installed, so
-the snapshot and the machine cannot disagree. The descriptive comment above each
-entry — most of what makes that file readable — is included by default now;
-`--describe` still works but is deprecated.
+`brew bundle dump` rewrites `~/.Brewfile` from what is installed, so the
+snapshot and the machine cannot disagree. The descriptive comment above each
+entry, which is most of what makes that file readable, is included by default
+now. `--describe` still works but is deprecated.
 
 **A dump drops one Tailscale entry.** The Brewfile declares `brew "tailscale"`
-and `cask "tailscale-app"`, and each Mac installs one of them: see
-[Tailscale](#tailscale). A dump writes what is installed, so it leaves the
-other out. Put the line back before `chezmoi re-add`. Script 99 fails the next
+and `cask "tailscale-app"`, and each Mac installs one of them, as
+[Tailscale](#tailscale) says. A dump writes what is installed, so it leaves
+the other out. Put the line back before `chezmoi re-add`. Script 99 fails the next
 apply while either line is missing, and names it.
 
 #### Uninstall an application
@@ -213,10 +213,10 @@ chezmoi re-add ~/.Brewfile
 # then commit it on a branch and open a pull request: see "Main and stable"
 ```
 
-The Brewfile has **no cleanup semantics** during a normal apply. Deleting a line
-never uninstalls anything; it only stops a rebuild reinstalling it. To actually
-remove what is no longer declared, `brew bundle cleanup --global` — and read the
-list before confirming.
+A normal apply removes nothing. Deleting a line from the Brewfile never
+uninstalls anything; it only stops a rebuild reinstalling it. To remove what is
+no longer declared, run `brew bundle cleanup --global`, and read the list
+before confirming.
 
 #### Install an App Store app
 
@@ -227,7 +227,7 @@ chezmoi re-add ~/.Brewfile
 ```
 
 Find the id with `mas search <name>`. These are the entries a VM rebuild cannot
-verify — see [Certification](#certification).
+verify. See [Certification](#certification).
 
 #### Hold a version back
 
@@ -251,7 +251,7 @@ chezmoi re-add ~/.tool-versions
 ```
 
 `asdf set --home` rewrites `~/.tool-versions`, so that file must go back to the
-repo — it is the declaration a rebuild replays. The plugin list is derived from
+repo. It is the declaration a rebuild replays. The plugin list is derived from
 it, so there is nothing else to update.
 
 #### Add a new runtime
@@ -271,7 +271,7 @@ asdf set ruby 4.0.6
 asdf install
 ```
 
-No `--home`. That file belongs to the *project's* repo, never to this one.
+No `--home`. That file belongs to the project's repo, never to this one.
 
 #### Retire a runtime
 
@@ -290,7 +290,7 @@ npm i -g prettier
 gem install rubocop
 ```
 
-These live *inside* the runtime asdf installed, so re-pinning that runtime loses
+These live inside the runtime asdf installed, so re-pinning that runtime loses
 them. Record anything you would miss in `~/.default-npm-packages`, which asdf's
 nodejs plugin replays on every new Node install.
 
@@ -304,7 +304,8 @@ chezmoi re-add ~/.Brewfile
 
 Homebrew's Brewfile records VS Code extensions as `vscode` lines, so they are
 part of the same snapshot as everything else. **Do not also enable Settings
-Sync for extensions** — two managers, one list, no arbiter.
+Sync for extensions.** Two managers would then write one list, with nothing to
+settle a disagreement between them.
 
 #### An extension appeared that you did not declare
 
@@ -322,18 +323,18 @@ chezmoi re-add ~/.Brewfile
 code --uninstall-extension <publisher.name>
 ```
 
-This is not a new chore — it is the same "the repo must never lag the machine"
+This is not a new chore. It is the same "the repo must never lag the machine"
 rule as everywhere else. The check exists only so you find out on your schedule
-rather than during a rebuild. It rides along with `verify.sh`, which the cadence
+and not during a rebuild. It runs as part of `verify.sh`, which the cadence
 table already puts at monthly.
 
 **Keeping extension packs is fine.** `vscjava.vscode-java-pack` declares six
-members and all six are wanted; dropping it would mean uninstalling it — which
-takes its members with it — and reinstalling each by hand to arrive at the same
+members and all six are wanted. Dropping it would mean uninstalling it, which
+takes its members with it, and reinstalling each by hand to arrive at the same
 six extensions without upstream curation. Packs are not what causes the install
-races either: the certified run collided on `shellcheck`, a plain formula. The
-only real hazard is a pack quietly gaining a member, and that is exactly what
-this check catches.
+races either. The certified run collided on `shellcheck`, a plain formula. The
+only hazard is a pack gaining a member unannounced, and that is what this check
+catches.
 
 ### chezmoi
 
@@ -359,7 +360,7 @@ chezmoi forget ~/.some-file
 ```
 
 `forget` drops it from the repo and leaves your copy alone. `destroy` deletes
-both — be sure.
+both, so be sure.
 
 #### Update everything
 
@@ -395,16 +396,16 @@ chezmoi update
 
 #### Minor update (26.6.1 → 26.7)
 
-Already covered — topgrade's `only` list includes `system`, so the weekly sweep
-takes it. Afterwards, if new terminals start complaining about `xcrun`, the
-Command Line Tools came unregistered:
+This is already covered. topgrade's `only` list includes `system`, so the
+weekly sweep takes it. Afterwards, if new terminals start complaining about
+`xcrun`, the Command Line Tools came unregistered:
 
 ```bash
 sudo xcode-select --reset
 xcrun --show-sdk-path        # should print a path
 ```
 
-No re-certification: the bootstrap path did not change.
+This needs no re-certification, because the bootstrap path did not change.
 
 #### Major upgrade (26 → 27)
 
@@ -424,19 +425,20 @@ asdf uninstall ruby 4.0.6 && asdf install    # and likewise python
    and therefore `SDKROOT`, and therefore every new shell until fixed.
 3. **Rebuild the compiled runtimes.** Ruby and Python were built against the old
    SDK and are the most common post-upgrade breakage.
-4. **Rosetta does not survive.** The 26 → 27 upgrade removed it. Nothing this
-   repo installs needs it, so the repo no longer installs it either. Install it
-   by hand only if you add an Intel-only app, and plan to replace that app:
-   macOS 28 keeps only a limited Rosetta meant for older games.
+4. **Rosetta does not survive.** The upgrade from 26 to 27 removed it. Nothing
+   this repo installs needs it, so the repo no longer installs it either.
+   Install it by hand only if you add an Intel-only app, and plan to replace
+   that app, because macOS 28 keeps only a limited Rosetta meant for older
+   games.
 5. Update the macOS version in the host table at the top of this file.
 6. **Re-certify, and rebuild the base VM.**
 
 That last point is the one that is easy to skip. A guest cannot be newer than
 its host, so the existing base image still boots but no longer represents the OS
-you would actually reinstall onto. **A major host upgrade is a change to the
-bootstrap path even though no file in this repo changed** — it changes Setup
-Assistant, the available bottles, and the SDK the runtimes compile against. It
-triggers re-certification exactly as editing a provisioning script would.
+you would reinstall onto. **A major host upgrade is a change to the bootstrap
+path even though no file in this repo changed.** It changes Setup Assistant,
+the available bottles, and the SDK the runtimes compile against. It triggers
+re-certification as editing a provisioning script would.
 
 ### Main and stable
 
@@ -448,8 +450,8 @@ worked on is a certification.
 | `main` | every merged change, certified or not | a pull request |
 | `stable` | the last commit that was certified | `certification/record.sh`, and nothing else |
 
-`main` is often ahead of `stable`, and that is the normal state, not a fault:
-several changes can merge and be certified together.
+`main` is often ahead of `stable`, and that is the normal state, not a fault,
+because several changes can merge and be certified together.
 
 ```bash
 git fetch origin
@@ -472,13 +474,13 @@ chezmoi git -- fetch origin && chezmoi git -- switch main && chezmoi update
 chezmoi git -- fetch origin && chezmoi git -- switch stable && chezmoi update
 ```
 
-The fetch comes first because the source may never have seen the branch: a
+The fetch comes first because the source may never have seen the branch. A
 source cloned before `stable` existed has no `stable` to switch to until it
 has fetched.
 
 Either Mac can take either role. A Mac that is being developed on runs
-uncertified configuration whatever its source follows: an edit exists there
-before any commit does. So `stable` is not for that Mac. It is for the other
+uncertified configuration whatever its source follows, because an edit exists
+there before any commit does. So `stable` is not for that Mac. It is for the other
 one, and for [Rebuild from nothing](#rebuild-from-nothing), which clones
 `stable`.
 
@@ -507,7 +509,7 @@ developing first.
 
 A ruleset stops `stable` being deleted or moved backwards. Nothing on GitHub
 can check that a commit pushed to it was certified. `record.sh` is what keeps
-that true: it moves `stable` only to a commit it has just tagged, in the same
+that true. It moves `stable` only to a commit it has just tagged, in the same
 push as the tag.
 
 #### The hooks
@@ -548,8 +550,8 @@ Certify `main` when there is something on it to put on the Macs:
 ```
 
 That clones the pristine base VM, boots it, runs the bootstrap from this README
-against `main`, and then verifies. Transcripts land in `certification/logs/` —
-without a log, failures have to be inferred from wreckage. The bootstrap log
+against `main`, and then verifies. Transcripts land in `certification/logs/`.
+Without a log, failures have to be inferred from wreckage. The bootstrap log
 ends with the commit and the tree the VM built, and a copy of the `verify.sh`
 that checked the VM is kept beside the logs.
 
@@ -568,7 +570,7 @@ that changes only those can sit on `main` until the next run takes it along.
 **One run can cover several changes.** It certifies the tip of `main`, and
 everything merged since the last tag is in that commit. When a run of several
 changes fails, the logs usually name the script. If they do not, certify the
-changes one at a time: `--branch` certifies any pushed branch, and `main` can be
+changes one at a time. `--branch` certifies any pushed branch, and `main` can be
 certified at an earlier commit by pushing that commit to a branch.
 
 **To try one change in the VM before it merges**, name its branch:
@@ -587,10 +589,10 @@ unless all three of these hold:
 - the local checkout is at the commit the branch has on GitHub, and
 - `certification/verify.sh` has no uncommitted changes.
 
-Run it once, after review, on the commit that will merge: a new commit on the
-branch means a new run. A passing branch run can be recorded for the merged
-commit when the tree on `main` after the merge is the tree the VM built. That
-holds when the branch contained `main`'s tip and nothing else landed in
+Run it once, after review, on the commit that will merge, because a new commit
+on the branch means a new run. A passing branch run can be recorded for the
+merged commit when the tree on `main` after the merge is the tree the VM built.
+That holds when the branch contained `main`'s tip and nothing else landed in
 between; the run says whether the branch contains `main`'s tip. `record.sh`
 makes the comparison, and it is what decides.
 
@@ -624,25 +626,25 @@ these hold:
   real-hardware half. A warning or an excluded check there is a check that was
   not made.
 
-The source has to be on `main` for that: a source on `stable` cannot be at a
+The source has to be on `main` for that. A source on `stable` cannot be at a
 commit that `stable` does not have yet, and the script says so. Commit a
 `chezmoi re-add` to a branch, or set it aside, before recording.
 
 It then shows the tag, creates it on the commit, and pushes the tag and
-`stable` together: both arrive or neither does. It certifies the tip of `main`
+`stable` together, so both arrive or neither does. It certifies the tip of `main`
 unless `--commit` names another commit, and reads the newest full run unless
 `--log` names another bootstrap log. An older commit recorded with `--commit`
 gets its tag and leaves `stable` where it is. If the trees differ, certify
 `main` and record that run.
 
-Then on each Mac that follows `stable`: `chezmoi update`.
+Then run `chezmoi update` on each Mac that follows `stable`.
 
 Nothing is committed, so no pull request is needed to record a certification.
 Write a defect the run found into [What a clean machine found](#what-a-clean-machine-found);
 that part is still a change to this file.
 
-Verify **outcomes, not exit codes**. A script returning zero has proved nothing;
-that is the entire argument of [Certification](#certification), and it is why
+Verify **outcomes, not exit codes**. A script returning zero has proved nothing.
+That is the argument of [Certification](#certification), and it is why
 `certify.sh` verifies even when the bootstrap exits non-zero.
 
 #### The certified run
@@ -675,8 +677,8 @@ commit records: a macOS upgrade, a new base VM, or a second run of a commit
 that has not changed.
 
 Certification is two halves, and a tag records both. `certify.sh` proves
-the *procedure* against a machine with nothing on it. `verify.sh` run here,
-without `SKIP_MAS`, proves the three entries a VM structurally cannot reach —
+the procedure against a machine with nothing on it. `verify.sh` run here,
+without `SKIP_MAS`, proves the three entries a VM structurally cannot reach,
 so nothing is excluded on that side, and nothing is taken on trust.
 
 `certification/record.sh` makes the tag, and makes it only when both halves
@@ -704,23 +706,23 @@ changes from tag to tag as `verify.sh` gains or drops checks; that is
 expected, and is why a tightened check triggers re-certification.
 
 The two exclusions are the things an Apple Silicon VM structurally cannot
-do — the 14 App Store apps and `zoom`. (`postgresql@17`'s service was a third
+do: the 14 App Store apps and `zoom`. (`postgresql@17`'s service was a third
 until the formula was removed from `.Brewfile`.) They are
-reported as `SKIP`, never `WARN`: a warning you are expected to ignore on every
-run teaches you to ignore warnings, which is the same argument this README makes
-about false chezmoi drift. `WARN` means look at it; `SKIP` means a declared,
+reported as `SKIP`, never `WARN`, because a warning you are expected to ignore
+on every run teaches you to ignore warnings. This README makes the same
+argument about false chezmoi drift. `WARN` means look at it; `SKIP` means a declared,
 permanent limitation with nothing to be done about it here.
 
 ### The base image
 
-One-time, and worth keeping forever: reverting costs seconds, rebuilding this
+Build it once and keep it. Reverting costs seconds, and rebuilding this
 environment costs an hour.
 
 tart is declared in `.Brewfile`, so a rebuilt Mac can re-certify itself without
 an undeclared prerequisite in the recovery path. The cost is that the
-certification VM installs tart too, where it is useless — Apple Silicon has no
-nested virtualization, so a VM cannot create VMs. A few unused megabytes in a
-throwaway machine is cheaper than a hole in the emergency procedure.
+certification VM installs tart too, where it is useless, because Apple Silicon
+has no nested virtualization and a VM cannot create VMs. A few unused megabytes
+in a throwaway machine is cheaper than a hole in the emergency procedure.
 
 ```bash
 # --disk-size MUST be set here. It cannot be fixed later: `tart set --disk-size`
@@ -747,24 +749,24 @@ ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519_neuromancer_certvm \
 tart run neuromancer-base
 ```
 
-Complete Setup Assistant, naming the account **`certuser`, not `james`** —
-several of the defects in
+Complete Setup Assistant, naming the account **`certuser`, not `james`**.
+Several of the defects in
 [What a clean machine found](#what-a-clean-machine-found) are only visible to
 a user who is not you, and
 `.gitconfig` was broken for every other account for years. `certify.sh` expects
 that name; override with `CERT_USER` if you pick another.
 
 **Decline everything optional.** The base image should be as close to bare macOS
-as possible: anything switched on is machine state that is not in this repo, and
-it widens the gap between "clean machine" and the machine certification actually
-runs on.
+as possible. Anything switched on is machine state that is not in this repo, and
+it widens the gap between "clean machine" and the machine certification runs
+on.
 
 | Setup Assistant asks | Answer | Why |
 | --- | --- | --- |
-| **FileVault** | **No** | Not merely unnecessary — it *breaks the harness*. FileVault requires pre-boot authentication, and `certify.sh` boots the clone with `--no-graphics` and waits for SSH. An encrypted guest sits at an unlock screen nobody can type into, never brings up the network, and times out every run. On a real Mac, turn it on. |
-| **Location Services** | No | Nothing in the Brewfile or the scripts uses it. Declining means macOS asks for a time zone by hand — **set it correctly**. Every step of the bootstrap is an HTTPS download, and a badly wrong clock fails TLS validation with certificate errors rather than anything that says "your clock is wrong". `sudo sntp -sS time.apple.com` fixes it after the fact. |
+| **FileVault** | **No** | It is unnecessary, and it breaks the harness. FileVault requires pre-boot authentication, and `certify.sh` boots the clone with `--no-graphics` and waits for SSH. An encrypted guest sits at an unlock screen nobody can type into, never brings up the network, and times out every run. On a real Mac, turn it on. |
+| **Location Services** | No | Nothing in the Brewfile or the scripts uses it. Declining means macOS asks for a time zone by hand. **Set it correctly.** Every step of the bootstrap is an HTTPS download, and a badly wrong clock fails TLS validation with certificate errors rather than anything that says "your clock is wrong". `sudo sntp -sS time.apple.com` fixes it after the fact. |
 | **Apple ID** | No | The App Store cannot be signed into in a VM at all, and iCloud has nothing to sync here. |
-| **Automatic updates** | No | The base image must be a *fixed* macOS version. If it updates itself, a failing run might be failing because macOS moved rather than because the repo did — and the clean image you revert to is no longer the one you certified against. Clones inherit the setting too, so a run could pull a multi-gigabyte OS update while competing for the same disk and bandwidth as 121 packages. On the real Mac, topgrade's `system` step does this deliberately instead. |
+| **Automatic updates** | No | The base image must be a fixed macOS version. If it updates itself, a failing run might be failing because macOS moved rather than because the repo did, and the clean image you revert to is no longer the one you certified against. Clones inherit the setting too, so a run could pull a multi-gigabyte OS update while competing for the same disk and bandwidth as 121 packages. On the real Mac, topgrade's `system` step does this deliberately instead. |
 | **Siri, analytics, Screen Time, Apple Pay, Find My** | No | Background services that add noise and state, and buy nothing. |
 
 Everything after that is one command, because typing into a VM window is
@@ -783,11 +785,11 @@ Then, in the VM's Terminal:
 ```
 
 That installs the public key, grants passwordless sudo, and turns on Remote
-Login — the three things `certify.sh` needs to drive the VM unattended, none of
-which are part of the rebuild being certified. It verifies each one rather than
-assuming, and stops if Remote Login needs the GUI toggle, which it does on a
-fresh install: `systemsetup` requires Full Disk Access that a new Terminal.app
-does not have.
+Login. Those are the three things `certify.sh` needs to drive the VM
+unattended, and none of them is part of the rebuild being certified. It
+verifies each one rather than assuming, and stops if Remote Login needs the GUI
+toggle. On a fresh install it does, because `systemsetup` requires Full Disk
+Access that a new Terminal.app does not have.
 
 The public key is also in
 `private_dot_ssh/private_authorized_keys.tmpl`, on the line for the account
@@ -800,18 +802,18 @@ Then **shut down and never boot `neuromancer-base` again.** `certify.sh` clones
 it; booting the base itself lets it drift, at which point it is no longer a
 clean machine.
 
-Display changes only take effect at the next boot — `tart set` accepts them on a
+Display changes only take effect at the next boot. `tart set` accepts them on a
 running VM and exits zero, which looks like it worked. To resize a VM that is
-already running, change the resolution inside the guest instead: System Settings
-→ Displays.
+already running, change the resolution inside the guest instead, under System
+Settings > Displays.
 
 #### Why not copy and paste
 
 tart does support clipboard sharing, but on a macOS guest it requires
-`tart-guest-agent` installed *inside* the VM — which is itself something you
+`tart-guest-agent` installed inside the VM, which is itself something you
 would have to get in there first. The directory share above works from first
 boot with no agent, no networking and no clipboard. `tart run --vnc` is the
-other option: Screen Sharing supports copy and paste, but it needs Remote Login
+other option. Screen Sharing supports copy and paste, but it needs Remote Login
 already on, so it cannot help with the step that turns Remote Login on.
 
 Apple's licence permits two macOS VMs on a Mac host. The clone is APFS
@@ -821,29 +823,29 @@ copy-on-write, so it costs seconds and almost no disk.
 
 ## System tools vs project runtimes
 
+The comment at the top of `dot_config/topgrade.toml` states the rule:
+
 > I use Topgrade to manage overall system and core tools, not the dependencies
 > for individual software projects. This prevents a global update from
 > accidentally breaking a project that depends on specific package versions.
->
-> — from `dot_config/topgrade.toml`
 
 **System and core tools** can be swept forward in bulk. **Project runtimes** are
 pinned, and are never upgraded by a command that also upgrades your browser.
-When adding something new, that question decides which layer owns it.
+When adding something new, which of the two it is decides which layer owns it.
 
 ### Why `mac-dev-config` and not `dotfiles`
 
-"dotfiles" names the mechanism, not the scope, and it is only half true here:
-plenty of what this repo manages is not dot-prefixed, and plenty of it is not a
-file at all — the computer name, the runtimes asdf materialises, the JDK link.
+"dotfiles" names the mechanism, not the scope, and it is only half true here.
+Plenty of what this repo manages is not dot-prefixed, and plenty of it is not a
+file at all: the computer name, the runtimes asdf installs, the JDK link.
 `mac-dev-config` names the operating system and the role, not a host, because
 the repo configures more than one Mac. It matches `windows-dev-config` and
 `ubuntu-dev-config` so the three read as one system, and it stays
 tool-agnostic, so it survives if chezmoi is ever replaced.
 
 The repo was first called `dotfiles`. That name still redirects for
-`git clone` and for web traffic. **The `raw.githubusercontent.com` URL in the
-bootstrap one-liner of the time was the part that mattered**, though, and it
+`git clone` and for web traffic. The `raw.githubusercontent.com` URL in the
+bootstrap one-liner of the time was the part that mattered, though, and it
 is served by a different, heavily-cached host whose behaviour on renamed
 repositories GitHub does not document.
 
@@ -855,7 +857,7 @@ $ curl -fsIL -o /dev/null -w '%{http_code}\n' \
 200
 ```
 
-That is **encouraging but not conclusive** — a response that recent is
+That is encouraging but not conclusive, because a response that recent is
 indistinguishable from a cache hit. Treat the old URL as unreliable, use the
 new one everywhere, and if you ever want a real answer, re-run that `curl` well
 after a cache lifetime has passed.
@@ -872,11 +874,11 @@ emergency.
 | Layer | Tool | Owns |
 | --- | --- | --- |
 | 0 | git + gh | **Transport.** If a setting exists only on the machine and not here, it is not managed and will be lost. |
-| 1 | **chezmoi** | **Declaration and orchestrator.** Config file contents, and the manifest of what should be installed. Its scripts call the layers below; it installs nothing itself. |
-| 2 | **Homebrew** (+ `mas`) | **Applications and stable CLI tools.** Formulae, casks, VS Code extensions and App Store apps, all from `.Brewfile`. |
-| 3 | **asdf** | **The five runtimes** — go, node, python, ruby, rust. Pinned exactly in `.tool-versions`; never swept. |
-| 4 | npm · gem · cargo · pip | **Libraries and runtime-scoped tools.** Subordinate to layer 3: re-pin a runtime and these go with it. |
-| 5 | **topgrade** | **Owns nothing.** Dispatches layers 2 and 4 plus macOS updates, VS Code, gh extensions and chezmoi. |
+| 1 | chezmoi | **Declaration and orchestrator.** Config file contents, and the manifest of what should be installed. Its scripts call the layers below; it installs nothing itself. |
+| 2 | Homebrew (+ `mas`) | **Applications and stable CLI tools.** Formulae, casks, VS Code extensions and App Store apps, all from `.Brewfile`. |
+| 3 | asdf | **The five runtimes.** go, node, python, ruby and rust, pinned exactly in `.tool-versions` and never swept. |
+| 4 | npm · gem · cargo · pip | **Libraries and runtime-scoped tools.** Subordinate to layer 3. Re-pin a runtime and these go with it. |
+| 5 | topgrade | **Owns nothing.** Dispatches layers 2 and 4 plus macOS updates, VS Code, gh extensions and chezmoi. |
 
 ### How the layers call each other
 
@@ -898,9 +900,10 @@ emergency.
                     topgrade                updates, never installs
 ```
 
-Top-down is **provisioning**. Bottom-up is **maintenance**. The rule that keeps
-it coherent: **topgrade never introduces anything new.** If a tool appears on
-this machine that isn't in the repo, the system has a hole in it.
+Top-down is provisioning. Bottom-up is maintenance. The rule that keeps it
+coherent is that **topgrade never introduces anything new.** If a tool appears
+on this machine that isn't in the repo, something was installed without being
+declared.
 
 ### Ownership rules
 
@@ -983,22 +986,22 @@ certification/
 **Anything in the source root without a leading dot becomes a target.**
 `README.md`, `LICENSE.txt`, `sshd-mac.conf` and `certification/` would all be
 written into the home directory; all four are in `.chezmoiignore`. This is not
-hypothetical — `README.md` was missing from that list for a long time, and
-`~/README.md` was quietly a copy of this file. Dot-prefixed source entries are
+hypothetical. `README.md` was missing from that list for a long time, and
+`~/README.md` was a copy of this file without anyone noticing. Dot-prefixed source entries are
 ignored by chezmoi automatically, which is why real dotfiles need the `dot_`
 prefix.
 
 **The `after_` attribute is required, not stylistic.** chezmoi applies targets in
 ASCII order of target name, and a script's target name includes its
 `.chezmoiscripts/` prefix. So the numeric prefixes on the script filenames order
-the scripts *relative to each other* and nothing else — what decides whether a
+the scripts relative to each other and nothing else. What decides whether a
 script runs before or after a managed file is the letter `c`:
 
 | Target | First letters | vs `.chezmoiscripts/` |
 | --- | --- | --- |
-| `.Brewfile` | `.B` (0x42) | **before** — script 02 sees it |
-| `.chezmoiscripts/…` | `.c` (0x63) | — |
-| `.tool-versions` | `.t` (0x74) | **after** — scripts 03 and 04 do *not* see it |
+| `.Brewfile` | `.B` (0x42) | **before**, so script 02 sees it |
+| `.chezmoiscripts/…` | `.c` (0x63) | |
+| `.tool-versions` | `.t` (0x74) | **after**, so scripts 03 and 04 do not see it |
 
 That is not a theory. Applying a stripped-down copy of this repo to an empty
 destination, with one script carrying `after_` and one without:
@@ -1016,8 +1019,8 @@ which runs it once every file has been written. See
 
 ## Which shell
 
-Keep the two ideas separate: the **terminal** is the window, the **shell** is
-what runs in it.
+Keep the two ideas separate. The **terminal** is the window, and the **shell**
+is what runs in it.
 
 **zsh is the shell**, macOS's default, with
 [powerlevel10k](https://github.com/romkatv/powerlevel10k) for the prompt. The
@@ -1025,7 +1028,7 @@ bash files exist because scripts and older tooling still land in bash, not
 because anything is run there interactively.
 
 **Warp is the terminal.** It is declared as a cask in `.Brewfile`, so a rebuild
-installs it — but this repo does not manage its settings, so a rebuild restores
+installs it. This repo does not manage its settings, so a rebuild restores
 only what Warp's own Settings Sync carries.
 
 ### Which zsh file, and why
@@ -1035,18 +1038,18 @@ in different circumstances and by different kinds of shell:
 
 | File | Sourced by | Holds |
 | --- | --- | --- |
-| `.zshenv` | **every** zsh, including non-interactive ones | `JAVA_HOME`, `path_helper`. Things a script invoked by an app must see. In a zsh that is not a login shell, also what `.zprofile` holds. |
+| `.zshenv` | every zsh, including non-interactive ones | `JAVA_HOME`, `path_helper`. Things a script invoked by an app must see. In a zsh that is not a login shell, also what `.zprofile` holds. |
 | `.zprofile` | login shells | Homebrew's `shellenv`, asdf's shims, `~/.local/bin`. |
 | `.zshrc` | interactive shells | The prompt, completions, aliases, options. Runs `brew shellenv` again and then puts asdf's shims back in front of it. |
 
-asdf is initialised in `.zprofile` rather than `.zshrc` deliberately: a
-non-interactive shell — a git hook, a `Makefile`, an editor task — never reads
-`.zshrc`, and without the shims on `PATH` it gets the system Ruby instead of the
-pinned one, which fails in confusing ways much later.
+asdf is initialised in `.zprofile` rather than `.zshrc` deliberately. A
+non-interactive shell, such as a git hook, a `Makefile` or an editor task,
+never reads `.zshrc`, and without the shims on `PATH` it gets the system Ruby
+instead of the pinned one, which fails in confusing ways much later.
 
 That covers a shell a login shell started, because it inherits the login
-shell's `PATH`. It does not cover `ssh cortex <command>`: sshd runs the command
-as `zsh -c`, which is not a login shell and reads `.zshenv` only. So `.zshenv`
+shell's `PATH`. It does not cover `ssh cortex <command>`, because sshd runs the
+command as `zsh -c`, which is not a login shell and reads `.zshenv` only. So `.zshenv`
 does the same three things as `.zprofile` when the shell is not a login shell.
 Without that, `ssh cortex 'chezmoi status'` fails with `command not found`,
 while an interactive `ssh cortex` works. A login shell is left to `.zprofile`
@@ -1062,7 +1065,7 @@ it, `python3` is Homebrew's copy, installed as a dependency of other formulae,
 and not the version pinned in `.tool-versions`.
 
 **Everything that touches Homebrew or the Command Line Tools is guarded.** Those
-files are written by chezmoi during the very first apply, *before* Homebrew and
+files are written by chezmoi during the very first apply, before Homebrew and
 the runtimes exist, so an unguarded `eval "$(brew shellenv)"` or
 `xcrun --show-sdk-path` errors on every shell you open during provisioning.
 
@@ -1083,13 +1086,13 @@ and [windows-dev-config](https://github.com/jcouball/windows-dev-config) use:
   [private_dot_ssh/private_authorized_keys.tmpl](private_dot_ssh/private_authorized_keys.tmpl).
   Each line must start with `restrict` or `restrict,pty`; script 07 fails the
   apply on any other.
-- **LAN and tailnet only.** macOS has no ufw, so sshd does this itself:
+- **LAN and tailnet only.** macOS has no ufw, so sshd does this itself.
   `AllowUsers` admits `james` from `192.168.0.0/16`, the LAN, and from
   `100.64.0.0/10`, the tailnet, and nobody else. The addresses are IPv4, so a
   login over IPv6 is refused. The `Host` blocks in
   [private_dot_ssh/private_config](private_dot_ssh/private_config) set
-  `AddressFamily inet` for that reason: a `.local` name and a tailnet name both
-  resolve to an IPv6 address as well.
+  `AddressFamily inet` for that reason, because a `.local` name and a tailnet
+  name both resolve to an IPv6 address as well.
 
 **The tailnet is the Tailscale network the machines are signed in to.** Each
 has an address in `100.64.0.0/10` and a name there: `neuromancer`, `cortex`,
@@ -1106,19 +1109,19 @@ those names, so `ssh cortex` works from anywhere Neuromancer has a network.
 - **The tailnet is left open between the machines.** Its access rules, in
   the Tailscale admin console, say which device may reach which ports. They
   are not managed here and are left at the default, which allows everything,
-  on purpose: only the owner's devices are signed in to it. So each of them
-  reaches every port a Mac listens on, and for ssh the key is what stands
+  on purpose, because only the owner's devices are signed in to it. So each of
+  them reaches every port a Mac listens on, and for ssh the key is what stands
   between a device on the tailnet and a login.
 
-Forwarding is off: `DisableForwarding yes` covers ports, the agent, X11, and
+Forwarding is off. `DisableForwarding yes` covers ports, the agent, X11, and
 tunnels, and no key option can turn it back on. Use `scp` or `sftp` to move
 files; both still work.
 
 Script 07 installs the drop-in, checks it with `sshd -t` and `sshd -T`, puts
 the previous file back if either fails, and only then turns Remote Login on. It
 uses `launchctl`, not `systemsetup -setremotelogin on`, which needs Full Disk
-Access for the terminal. Nothing is reloaded: launchd starts a new sshd for
-each connection, and each reads the configuration and the key file afresh.
+Access for the terminal. Nothing is reloaded, because launchd starts a new sshd
+for each connection, and each reads the configuration and the key file afresh.
 
 There is one key for each Mac, named for the Mac it opens:
 
@@ -1136,8 +1139,8 @@ that key is there.
 [Set up a client](#set-up-a-client) has the steps.
 
 To take a key away from a machine, run `ssh-add -d` on the key file and then
-delete the file. Deleting the file alone is not enough: ssh hands a key to the
-machine's ssh-agent when it is first used (`AddKeysToAgent yes`), and the agent
+delete the file. Deleting the file alone is not enough, because ssh hands a key
+to the machine's ssh-agent when it is first used (`AddKeysToAgent yes`), and the agent
 keeps its copy for as long as it runs.
 
 Run `ssh-add -d` in a session that can reach the agent the key was given to.
@@ -1178,7 +1181,7 @@ You may now use SSH to authenticate normally.
 ```
 
 Type the Mac account password. The session does not return after the last
-line: press Ctrl-C and run the same command again, which logs in with the key.
+line. Press Ctrl-C and run the same command again, which logs in with the key.
 
 What brings the Mac back onto the tailnet depends on which Tailscale it runs:
 
@@ -1211,7 +1214,7 @@ Tested on cortex on 2026-11-23, running macOS 27.2.1 on Ethernet.
 
 This is also how to reach cortex after a power cut. It is set to start up when
 power returns ("Start up automatically after a power failure" in System
-Settings, Energy; `pmset -g` shows `autorestart 1`). That setting was made by
+Settings > Energy; `pmset -g` shows `autorestart 1`). That setting was made by
 hand and nothing in this repo sets it. Once it has started, unlock it as above.
 
 ### Tailscale
@@ -1242,7 +1245,7 @@ brew-bundle-this-mac --file="$HOME/.Brewfile"
 
 Scripts 02 and 99 run it. `verify.sh` applies the same rule itself, and fails
 if the variant left out is installed, so the skip hides nothing. `brew bundle
-dump` and `brew bundle cleanup` are used as they are: neither installs.
+dump` and `brew bundle cleanup` are used as they are, because neither installs.
 
 **Script 09 installs the daemon** with `tailscaled install-system-daemon`. That
 copies the binary to `/usr/local/bin/tailscaled`, owned by root, and loads
@@ -1280,8 +1283,8 @@ A Mac that was signed in before a rebuild comes back as a new machine. Delete
 the old entry in the admin console first, or the new one is named `cortex-1`
 and `ssh cortex` reaches nothing.
 
-**To move a Mac from the app to the daemon,** work at its console: the Mac is
-off the tailnet from the first step to the last.
+**To move a Mac from the app to the daemon,** work at its console, because the
+Mac is off the tailnet from the first step to the last.
 
 ```bash
 brew uninstall --cask tailscale-app
@@ -1298,7 +1301,7 @@ variant is installed. Script 09 stops the apply while the app is still there.
 
 **Check a machine that has restarted with `ssh <name> hostname`, not
 `tailscale ping`.** From the Mac app, `tailscale ping` to a machine that has
-just restarted fails until some other connection is made to it:
+just restarted fails until some other connection is made to it. See
 [dev-config#7](https://github.com/jcouball/dev-config/issues/7).
 
 ### Rex
@@ -1317,7 +1320,7 @@ one reached. rama and sophon have the server only.
 the App Store. It downloads the publisher's disk image and copies `Rex.app` to
 `/Applications` when none is there. Before copying, it checks that the app's
 signature is valid, that the signing team is Superlogical's (`AG92C3PT77`),
-and that Gatekeeper calls it notarized: curl does not quarantine a download,
+and that Gatekeeper calls it notarized. curl does not quarantine a download,
 so Gatekeeper would not look at the app by itself. After that the app updates
 itself, and the script leaves an installed Rex alone. If a cask appears, the
 script is replaced by a line in `.Brewfile`.
@@ -1331,7 +1334,7 @@ finds `rex` on a Mac it connects to.
 `rex -S ssh://cortex ...`, which logs in with the key and `Host` block it
 already has and runs `rex` there. The first connection starts a server, which
 runs until it is stopped or the Mac restarts, with or without sessions and
-with nobody logged in at the desktop. Nothing starts it at boot:
+with nobody logged in at the desktop. Nothing starts it at boot, because
 `rex server install` does not support macOS. No Rex network listener is
 turned on, so there is nothing for the firewall or the tailnet to allow.
 
@@ -1342,8 +1345,8 @@ On every later apply it reads them and writes again any that has changed.
 
 - Updates are downloaded and offered, and none installs until asked, as with
   Homebrew (`RexAppUpdateAutomation` is `download`). In the app this is
-  "Install updates automatically" off. The app has no setting for a channel:
-  the script downloads the stable release.
+  "Install updates automatically" off. The app has no setting for a channel.
+  The script downloads the stable release.
 - "Let agents name sessions" is on (`rex.agents.names-sessions` is true), so
   an agent labels its session after the task it is working on. This one has
   to agree with the repo. When it starts, and when the setting changes, the
@@ -1360,7 +1363,7 @@ On every later apply it reads them and writes again any that has changed.
 - The tabs are in a column at the left of the window, not in a row along the
   top (`Workspace.tabStyle` is `vertical` and `Workspace.sidebarPosition` is
   `left`). This is a preference and nothing depends on it. Unlike the first
-  two, writing it before a first launch has not been tried: if a new install
+  two, writing it before a first launch has not been tried. If a new install
   opens with the tabs along the top, set it in the app.
 - The app's icon is "Vibe", and it shows in the menu bar and not in the Dock
   (`Workspace.appIcon` is `vibe` and `Workspace.appIconVisibility` is
@@ -1368,7 +1371,7 @@ On every later apply it reads them and writes again any that has changed.
   Both are under Settings > General.
 - The terminal font is `MesloLGS NF` (`Workspace.terminalFontName`), the Nerd
   Font this repo installs, which the prompt's symbols need. Untried before a
-  first launch as well: if the prompt shows boxes where its symbols should
+  first launch as well. If the prompt shows boxes where its symbols should
   be, set it under Settings > Terminal > Typography.
 
 A setting changed in the app goes back at the next `chezmoi apply`. The
@@ -1377,7 +1380,7 @@ nothing when all seven are right. `verify.sh` checks all seven. To change one
 for good, change the value in script 10 and in `verify.sh`.
 
 A write does not reach a running Rex, which reads its settings when it
-starts: after a correction, quit and reopen it. That was tried on 2026-12-04
+starts. After a correction, quit and reopen it. That was tried on 2026-12-04
 with `Workspace.tabStyle` and Rex 1.0.1. The new value changed nothing while
 the app ran, the app did not write the key back when it quit, and it used the
 new value at its next start. The other six keys were not tried.
@@ -1410,7 +1413,7 @@ includes App Management.
 `topgrade` needs App Management and no more. With `greedy_cask` on, Homebrew
 upgrades the apps that update themselves, and by the cask question in
 [Homebrew's FAQ](https://docs.brew.sh/FAQ) it needs App Management or Full
-Disk Access to replace an app that another user owns. Google Chrome is one:
+Disk Access to replace an app that another user owns. Google Chrome is one.
 `root` owns `/Applications/Google Chrome.app` on both Macs. By the same
 answer, an app the account owns upgrades without either grant. `sudo` does
 not get around the check.
@@ -1418,7 +1421,7 @@ not get around the check.
 Full Disk Access is what is granted here, because Rex terminals are also
 wanted for commands that read the protected folders. App Management alone
 was not tried for either entry in the table below. Someone who wants only
-the upgrades should try that first: it is the narrower grant, and with
+the upgrades should try that first, because it is the narrower grant, and with
 `sshd-keygen-wrapper` the difference reaches every ssh login.
 
 Which grant the server uses depends on what started it, so a Mac that is
@@ -1490,7 +1493,7 @@ All of this was tried on cortex on 2026-12-04, with macOS 27.2.1 and Rex
 
 On Neuromancer both grants are on as well. Only the app-started server was
 tried there, and it had access. A connection-started server could not be
-tried: no other machine holds a key that logs in to Neuromancer.
+tried, because no other machine holds a key that logs in to Neuromancer.
 
 **A cask upgrade that fails this way leaves the app empty.** Homebrew moves
 the app's contents to a backup before it finds it cannot finish, and cannot
@@ -1516,7 +1519,7 @@ chmod 600 ~/.ssh/id_ed25519_cortex
 
 On a machine that travels, the copy needs a passphrase. If it has none, give it
 one. On a machine that stays at home, the copy has none. If it has one, take it
-off: type the old passphrase, then press Enter at both prompts for a new one.
+off. Type the old passphrase, then press Enter at both prompts for a new one.
 The command is the same either way:
 
 ```bash
@@ -1561,12 +1564,12 @@ checkout of this repo, add an `else if` branch for the machine's name to
 case with the computer name chezmoi asked for at `chezmoi init`. Open a pull
 request and merge it. The developing Mac gets the change at its next
 `chezmoi update`. A Mac that follows `stable`, the new Mac included, gets it
-only after the change has been certified and recorded: see
+only after the change has been certified and recorded. See
 [Record a run and move stable](#record-a-run-and-move-stable). Then run
 `chezmoi update` on each of them.
 
-A Mac whose name has no branch gets a key file with no key: Remote Login is on,
-and nobody can log in. Script 07 warns, and `verify.sh` fails, until the branch
+A Mac whose name has no branch gets a key file with no key, so Remote Login is
+on and nobody can log in. Script 07 warns, and `verify.sh` fails, until the branch
 exists.
 
 ### Replace a key
@@ -1589,8 +1592,8 @@ chezmoi git -- fetch origin && chezmoi git -- switch main && chezmoi update
 
 Leave it on `main` until the change has been certified and recorded. Switching
 back sooner applies `stable`'s copy of the template, which still has the old
-key: the old key would be authorized again and the new one removed. Switch
-back once `stable` has the change: `chezmoi git -- fetch origin`, then
+key, so the old key would be authorized again and the new one removed. Switch
+back once `stable` has the change. After `chezmoi git -- fetch origin`,
 `chezmoi git -- log origin/stable` shows it.
 
 Run that `chezmoi update` at the machine or over a session that is already
@@ -1621,7 +1624,7 @@ account can. So it is logged in only where the work needs it, like the keys.
 A Mac that is not the primary machine needs it for one thing:
 `certification/record.sh` pushes over https, with the login `gh` gave git.
 
-topgrade runs the same either way: its `gh` extensions step reports `SKIPPED`
+topgrade runs the same either way. Its `gh` extensions step reports `SKIPPED`
 where `gh` is logged out.
 
 The new machine takes the role before the old one gives it up, so the keys can
@@ -1662,7 +1665,7 @@ be copied from one to the other.
 
 **Then say where the role went.** Each of the three READMEs names the primary
 development machine, in this section and wherever it says "which is
-Neuromancer": change those. Then update the 1Password secure note "Lost or
+Neuromancer". Change those. Then update the 1Password secure note "Lost or
 stolen machine, and drive disposal", which lists what each machine holds.
 
 ### Change sshd's settings
@@ -1675,7 +1678,7 @@ that runs the script.
 
 ### Turn Remote Login off
 
-System Settings, General, Sharing, Remote Login. Script 07 runs only when
+System Settings > General > Sharing > Remote Login. Script 07 runs only when
 `sshd-mac.conf`, the key template, the account or the machine's name changes,
 so it does not turn Remote Login back on at the next apply. `verify.sh` reports
 it as a failure while it is off.
@@ -1684,13 +1687,13 @@ it as a failure while it is off.
 
 ## Recreating this repo from scratch
 
-Only needed to recreate the *repo*; a rebuild of the *machine* is the one
+This is needed only to recreate the repo. A rebuild of the machine is the one
 command at the top.
 
 1. **Install Homebrew and chezmoi.**
    `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`,
    then `brew install chezmoi gh`, then `gh auth login`. Neither will be on
-   `PATH` in an already-running shell — start a new terminal.
+   `PATH` in an already-running shell, so start a new terminal.
 2. **Create the repo.** `gh repo create jcouball/mac-dev-config --public`
 3. **Initialise.** `chezmoi init jcouball/mac-dev-config`
 4. **Set line endings before the first commit.** `chezmoi cd`, then write
@@ -1712,11 +1715,11 @@ command at the top.
 
 | When | Command | Why |
 | --- | --- | --- |
-| Immediately after editing any config by hand | `chezmoi re-add` | The single habit that makes this work. Skip it once and the repo starts lying to you. |
+| Immediately after editing any config by hand | `chezmoi re-add` | The one habit that makes this work. Skip it once and the repo no longer matches the machine. |
 | Immediately after `brew install` / `uninstall` | `brew bundle dump --global --force` | Install, then re-snapshot. Commit both together. |
 | Weekly | `topgrade` | Sweeps Homebrew, App Store, macOS, VS Code, gh extensions, and pulls this repo. |
 | Weekly, before topgrade | `chezmoi status` | Catches files changed on disk that never made it back. |
-| Monthly | `./certification/verify.sh` | The stronger audit: proves the machine still matches the repo in outcome, not just in file contents. |
+| Monthly | `./certification/verify.sh` | The stronger audit. It proves the machine still matches the repo in outcome, not only in file contents. |
 | Per project | `asdf install` | Runtimes are project-scoped. Never on a schedule. |
 | When `main` has something to put on the Macs | `./certification/certify.sh` | See [Re-certify the rebuild](#re-certify-the-rebuild). |
 | After a certified run, with its commit applied on the developing Mac | `./certification/record.sh` | Tags the commit with the result and moves `stable` to it. See [Record a run and move stable](#record-a-run-and-move-stable). |
@@ -1730,35 +1733,36 @@ command at the top.
 
 The line is version sensitivity. If a project can break because a tool moved
 from 4.0.6 to 4.0.7, asdf owns it and it is pinned in `.tool-versions`. If it
-cannot — `ripgrep`, Chrome, Warp — Homebrew owns it and topgrade may sweep it
-forward without asking.
+cannot, as with `ripgrep`, Chrome and Warp, Homebrew owns it and topgrade may
+sweep it forward without asking.
 
-The one place this gets subtle is Node: `.Brewfile` declares
+The one place this gets subtle is Node. `.Brewfile` declares
 `brew "node", link: false`. Some formulae depend on a Node being present, so it
 is installed, but leaving it unlinked keeps it off `PATH` where it would shadow
 the asdf-managed version. **If `brew bundle check` ever reports "node needs to
-be unlinked", that shadowing has come back** — `brew unlink node` fixes it.
+be unlinked", that shadowing has come back.** `brew unlink node` fixes it.
 
 ### VS Code extensions belong to the Brewfile, not Settings Sync
 
-Homebrew's Brewfile records extensions as `vscode` lines, so they ride along with
+Homebrew's Brewfile records extensions as `vscode` lines, so they are part of
 the same snapshot as everything else and a rebuild reproduces them. Settings Sync
-would do the same job from a different source of truth; running both produces
-conflicts with no arbiter. Sync is fine for *settings* — this is about the
-extension list.
+would do the same job from a different source, and running both produces
+conflicts with nothing to settle them. Sync is fine for settings. This is about
+the extension list.
 
 ### `mas` for App Store apps, accepting that it cannot be certified
 
 The 14 App Store apps are declared in `.Brewfile` like everything else, which
 keeps one manifest rather than two. The price is that they are the only part of
-a rebuild a VM cannot prove — see below.
+a rebuild a VM cannot prove. See
+[What certification cannot cover](#what-certification-cannot-cover).
 
 ---
 
 ## Static check
 
 Every pull request to `main` has to pass a check that GitHub Actions runs on a
-macOS runner: the `main` ruleset requires the job named "Static check". It
+macOS runner. The `main` ruleset requires the job named "Static check". It
 reads the repository and applies nothing, and it knows nothing about what any
 script does.
 
@@ -1783,9 +1787,10 @@ Run it on a Mac before pushing, from the checkout being changed:
 
 It needs git, chezmoi, shellcheck, zsh and brew on the `PATH` and stops if one
 is missing, so that a local run and the pull request's run check the same
-things. `.Brewfile` has git, chezmoi and shellcheck, and zsh is macOS's own. Rendering reads the machine it runs on: a
-template may call a program, as `.chezmoi.toml.tmpl` calls `scutil` and script
-06's calls `stat`. That is why the runner is a Mac.
+things. `.Brewfile` has git, chezmoi and shellcheck, and zsh is macOS's own.
+Rendering reads the machine it runs on. A template may call a program, as
+`.chezmoi.toml.tmpl` calls `scutil` and script 06's calls `stat`. That is why
+the runner is a Mac.
 
 Every template is rendered twice because `private_authorized_keys.tmpl` has a
 branch for each Mac. Its third branch, for the user `certuser`, is rendered
@@ -1795,10 +1800,10 @@ An exception to a shellcheck finding is a `# shellcheck` comment beside the
 line, with its reason, as `certification/verify.sh` has.
 
 **It does not replace the certification.** A passing check says the files are
-well formed. It does not say a rebuild works: it applies nothing, and a GitHub
-runner is not a clean Mac. [Re-certify the rebuild](#re-certify-the-rebuild)
-says what needs a run before it reaches `stable`, and a change that passes
-here needs it exactly as before.
+well formed. It does not say a rebuild works, because it applies nothing, and a
+GitHub runner is not a clean Mac.
+[Re-certify the rebuild](#re-certify-the-rebuild) says what needs a run before
+it reaches `stable`, and a change that passes here needs it as before.
 
 **It does not replace testing the change either.** What it cannot find:
 
@@ -1806,8 +1811,8 @@ here needs it exactly as before.
 - **A package in `.Brewfile` that does not exist.** Homebrew reads the file
   here and looks nothing up.
 - **Anything but a syntax error in a zsh file or a startup file.** Those get
-  `zsh -n` or `bash -n` and no lint: shellcheck does not read zsh, and a
-  startup file has no first line to say which shell to lint it for.
+  `zsh -n` or `bash -n` and no lint, because shellcheck does not read zsh, and
+  a startup file has no first line to say which shell to lint it for.
 
 **The pieces.** `.github/static-check.sh` is the check.
 `.github/workflows/continuous_integration.yml` gets the newest release of
@@ -1822,7 +1827,7 @@ begins with a dot, so none of the three reaches a Mac's home directory.
 ## Certification
 
 A clean `chezmoi diff` proves the repo describes this machine. It says nothing
-about whether the repo can *produce* one. So the rebuild is run against a
+about whether the repo can produce one. So the rebuild is run against a
 throwaway macOS VM, as a user who is not `james`.
 
 [Re-certify the rebuild](#re-certify-the-rebuild) says how to run one,
@@ -1842,16 +1847,16 @@ recovery path you would only exercise under pressure.
 
 | Defect | Why the live machine masked it |
 | --- | --- |
-| **Parallel `brew bundle` installs raced each other**, failing with `ENOTEMPTY: directory not empty` — an extension pack and its own members unpacking into the same directory at once | one machine, installed once, over years; a rebuild does all 121 at speed and in parallel |
-| **One failing cask aborted the entire rebuild.** Zoom's installer fails inside a VM; `brew bundle` exited non-zero, script 02 died under `set -e`, chezmoi stopped the apply, and scripts 03, 04 and 05 never ran — leaving a machine with every application and no runtimes at all | on a real Mac every package installs, so the abort path was never taken |
+| **Parallel `brew bundle` installs raced each other**, failing with `ENOTEMPTY: directory not empty`, because an extension pack and its own members were unpacking into the same directory at once | one machine, installed once, over years; a rebuild does all 121 at speed and in parallel |
+| **One failing cask aborted the entire rebuild.** Zoom's installer fails inside a VM; `brew bundle` exited non-zero, script 02 died under `set -e`, chezmoi stopped the apply, and scripts 03, 04 and 05 never ran, which left a machine with every application and no runtimes at all | on a real Mac every package installs, so the abort path was never taken |
 | `pgrep oahd` reported a working Rosetta as "not installed" | the daemon runs only while something is being translated, and the live Mac is always translating something |
-| **The asdf scripts ran before `~/.tool-versions` existed, installed nothing, and exited zero** | `run_once_` had already fired once, years ago, on a machine where the file happened to exist — so it could never run again, and never fail again |
+| **The asdf scripts ran before `~/.tool-versions` existed, installed nothing, and exited zero** | `run_once_` had already fired once, years ago, on a machine where the file happened to exist, so it could never run again, and never fail again |
 | Both asdf scripts sourced `$(brew --prefix asdf)/libexec/asdf.sh`, which asdf 0.16 deleted | asdf was already on `PATH`, so the dead `source` line looked like it worked |
-| `brew bundle` could never re-run — `run_once_` meant a package added to `.Brewfile` was never installed | packages were added by hand at the same time, so the repo and the machine agreed by coincidence |
+| `brew bundle` could never re-run, because `run_once_` meant a package added to `.Brewfile` was never installed | packages were added by hand at the same time, so the repo and the machine agreed by coincidence |
 | `softwareupdate --install-rosetta` stopped on a licence prompt | Rosetta already installed, so the script exited early every time |
 | `brew bundle` aborted entirely when the App Store was not signed in | always signed in |
 | `README.md` was missing from `.chezmoiignore` and was deployed to `~/README.md` | harmless-looking, and invisible unless you list your home directory |
-| `.gitconfig` hardcoded `excludesfile = /Users/james/...` | correct for exactly one user — the one who never noticed |
+| `.gitconfig` hardcoded `excludesfile = /Users/james/...` | correct for exactly one user, the one who never noticed |
 | `JAVA_HOME` pointed at a GraalVM install that no longer existed | nothing in daily use read it, so a dead path survived for years |
 | `xcrun --show-sdk-path` and the powerlevel10k `source` were unguarded | both dependencies were long since installed |
 | `.profile` sourced `~/.cargo/env` unguarded | Rust was installed before that file was ever read on a cold machine |
@@ -1864,77 +1869,78 @@ recovery path you would only exercise under pressure.
 
 ### The one that justifies the exercise
 
-The asdf install script had no `after_` attribute, and it was not merely
-theoretically wrong — it **ran before chezmoi had written `~/.tool-versions`**.
+The asdf install script had no `after_` attribute, and the fault was not
+theoretical. It **ran before chezmoi had written `~/.tool-versions`**.
 `.chezmoiscripts/` sorts before `.tool-versions`, as the table in
 [Repository layout](#two-path-traps) shows and as a controlled apply confirms.
 
-So on a genuinely clean machine, `asdf install` read no configuration, found
-nothing to install, and exited **zero**.
+So on a clean machine, `asdf install` read no configuration, found nothing to
+install, and exited zero.
 
-The run would finish clean. No error, no warning, no missing step — and the
+The run would finish clean, with no error, no warning and no missing step. The
 machine would have had no Ruby, no Node, no Go, no Python and no Rust,
 discovered whenever you next tried to work. Every other defect in the table
 announces itself. This one reported success.
 
-It was invisible here for the most ordinary reason: `run_once_` meant it had
+It was invisible here for an ordinary reason. `run_once_` meant it had
 executed exactly once, long ago, on a machine where `~/.tool-versions` already
 happened to exist. It could never run again, so it could never fail again.
 
-Two fixes, because one is not enough. The `after_` attribute makes the ordering
-correct. The check at the bottom of script 04 makes it *provable* — it reads
-`asdf current` and fails if any declared tool is not installed, so the script
-can no longer report success without having done anything. This is also why
-`certify.sh` runs `verify.sh` **even when the bootstrap exits non-zero**, and
-why `verify.sh` checks that `ruby` resolves to an asdf shim rather than merely
-that asdf is installed.
+There are two fixes, because one is not enough. The `after_` attribute makes
+the ordering correct. The check at the bottom of script 04 makes it provable.
+It reads `asdf current` and fails if any declared tool is not installed, so the
+script can no longer report success without having done anything. This is also
+why `certify.sh` runs `verify.sh` even when the bootstrap exits non-zero, and
+why `verify.sh` checks that `ruby` resolves to an asdf shim and not only that
+asdf is installed.
 
 ### The raw CDN serves stale scripts
 
 `raw.githubusercontent.com` caches for around five minutes. When the bootstrap
 was a `provision.sh` hosted here, pushing a fix and re-running certification
-immediately meant the VM fetched the **previous** version — so the run failed
-for the exact reason just eliminated, with a bootstrap log byte-identical to the
+immediately meant the VM fetched the previous version, so the run failed
+for the reason just eliminated, with a bootstrap log byte-identical to the
 one before it. That reads as "the fix did not work" rather than "the fix was not
 there", and it cost a full cycle.
 
 The workaround was to fetch by commit SHA, which is immutable. The actual fix
-was to stop hosting a bootstrap script at all: `chezmoi init` clones over git,
-which has no cache. See
+was to stop hosting a bootstrap script at all, because `chezmoi init` clones
+over git, which has no cache. See
 [Why three commands and not one](#why-three-commands-and-not-one).
 
 ### The harness fell for it too
 
-Worth recording, because it is the same defect wearing different clothes.
+This is worth recording, because it is the same defect in a different program.
 
 The first complete run printed **✅ CERTIFIED** against a VM with no Homebrew,
 no chezmoi and not one managed file. `certify.sh` had piped `verify.sh` into
-`bash -s` over SSH, which makes stdin the script itself — so the first check
+`bash -s` over SSH, which makes stdin the script itself, so the first check
 that read stdin (`script`, used to get a pty for the interactive-shell test)
 consumed the rest of the file. bash hit EOF partway through, exited 0 because
 the last command it had managed to run succeeded, and ssh reported success. The
 harness believed it.
 
-That is exactly the failure the asdf script had: *a zero exit from a program
-that never did the work* — written into this repo by someone who had spent the
-day documenting that precise hazard.
+That is the failure the asdf script had, a zero exit from a program that never
+did the work. It was written into this repo by someone who had spent the day
+documenting that hazard.
 
-Two fixes, because one is never enough for this class of bug. `verify.sh` is now
-copied to the guest and run as a file, so nothing can consume it. And it prints
-`VERIFY-COMPLETE` as its final act, which `certify.sh` requires — a run that
-dies partway through can no longer be mistaken for a clean one. **A zero exit is
+There are two fixes, because one is never enough for this class of bug.
+`verify.sh` is now copied to the guest and run as a file, so nothing can consume
+it. And it prints `VERIFY-COMPLETE` as the last thing it does, which
+`certify.sh` requires, so a run that dies partway through can no longer be
+mistaken for a clean one. **A zero exit is
 not evidence; positive proof of completion is.**
 
 ### What is not deterministic
 
-A certified run proves the **procedure** works. It does not promise the next
-rebuild produces the same machine, and it is worth being clear about why.
+A certified run proves the procedure works. It does not promise the next
+rebuild produces the same machine, for the reasons below.
 
 **Almost nothing is version-pinned.** One entry in `.Brewfile` carries a version
-in the formula *name* — `openssl@3` — and that is all. The
-other 119 install whatever is current on the day. Only `.tool-versions` pins
-exactly, which is the point: versions matter for the runtimes a project builds
-against, and not for `ripgrep`. A rebuild next month gives a working machine
+in the formula name, `openssl@3`, and that is all. The other 119 install
+whatever is current on the day. Only `.tool-versions` pins exactly, which is the
+point, because versions matter for the runtimes a project builds against, and
+not for `ripgrep`. A rebuild next month gives a working machine
 with different bytes, and that is the intended trade.
 
 **Parallel installs race, and which ones race is luck.** Two certified runs,
@@ -1951,8 +1957,8 @@ retry. `postgresql@17` is the structural VM limitation, not a race. The retry
 turns a random failure into a random slowdown; it does not make the first pass
 deterministic, and two collisions on the same entry in a row remain possible.
 
-Note that `shellcheck` appears in both — a plain formula with no extension pack
-in sight, which is the clearest evidence that packs are not the cause and
+`shellcheck` appears in both. It is a plain formula with no extension pack
+involved, which is the clearest evidence that packs are not the cause and
 removing them would not have helped.
 
 **The network is a dependency.** Homebrew's installer, the git clone, 121
@@ -1960,25 +1966,27 @@ downloads and the asdf plugin clones all have to succeed. Only `brew bundle`
 retries. asdf plugins are cloned at HEAD, so plugin code itself changes between
 runs.
 
-**`--from-ipsw=latest` moves.** The base image is fixed once built — never
-booted, automatic updates declined — but rebuilding it later gets a different
-macOS. Record which IPSW a base image was built from if that matters.
+**`--from-ipsw=latest` moves.** The base image is fixed once built, because it
+is never booted and automatic updates are declined, but rebuilding it later
+gets a different macOS. Record which IPSW a base image was built from if that
+matters.
 
-What *is* deterministic, and deliberately so: script ordering (explicit
+What is deterministic, and deliberately so, is script ordering (explicit
 `after_`, not luck), the base image itself, and chezmoi's script state (every
 run is a fresh clone).
 
-The practical consequence: **certification has a shelf life.** It says the
-procedure worked against the world as it was that day. That is why
-re-certification is triggered by changes to the bootstrap path *and* by a major
-macOS upgrade — the ground moves underneath a claim that was true when made.
+The practical consequence is that **certification has a shelf life.** It says
+the procedure worked against the world as it was that day. That is why
+re-certification is triggered by changes to the bootstrap path and by a major
+macOS upgrade, which changes what the procedure runs against while the repo
+stays the same.
 
 ### What certification cannot cover
 
 **The Mac App Store cannot be signed into inside a VM.** This is a restriction
 in Apple's Virtualization framework, not a limitation of the tooling, and it
 applies to every virtualization product on Apple Silicon. Apple Account and
-iCloud sign-in *do* work, provided host and guest both run macOS 15 or later.
+iCloud sign-in do work, provided host and guest both run macOS 15 or later.
 
 So the 14 `mas` entries in `.Brewfile` are excluded from certification, via
 `HOMEBREW_BUNDLE_MAS_SKIP`, whose ids `verify.sh` derives from `.Brewfile`
@@ -1987,18 +1995,18 @@ warning rather than silently passing over them. **They must be checked on real
 hardware.**
 
 One more entry turned out to be structurally impossible in a VM, and is
-named individually in `verify.sh` rather than waved away — an exception you
-cannot enumerate is indistinguishable from a bug you have stopped noticing:
+named individually in `verify.sh`, because an exception you cannot enumerate
+is indistinguishable from a bug you have stopped noticing:
 
 | Entry | Why a VM cannot do it |
 | --- | --- |
 | **zoom** | The installer package's postinstall scripts fail. `installer` reports "An error occurred while running scripts from the package". It installs fine on real hardware. |
 
-Zoom is worth a note of its own: it does not merely fail, it **hangs first**. The
-postinstall script launches `ZoomUpdater`, which waits on a GUI session that will
-never appear, so `installer` sits at 0% CPU for minutes with no output before
-erroring. `certify.sh` skips it with `HOMEBREW_BUNDLE_CASK_SKIP=zoom` to buy that
-time back; `verify.sh` still lists it as unverified, so it cannot be forgotten.
+Zoom hangs before it fails. The postinstall script launches `ZoomUpdater`,
+which waits on a GUI session that will never appear, so `installer` sits at 0%
+CPU for minutes with no output before erroring. `certify.sh` skips it with
+`HOMEBREW_BUNDLE_CASK_SKIP=zoom` to save that time. `verify.sh` still lists it
+as unverified, so it cannot be forgotten.
 
 **The VM never turns Remote Login on.** `certify.sh` drives the VM over ssh, so
 the base image has Remote Login on before the apply starts, and script 07
@@ -2009,27 +2017,27 @@ through the new settings. Turning Remote Login on from off, without Full Disk
 Access, is proved only by the first apply on a real Mac.
 
 **Certification cannot see upgrade paths at all.** Every run starts from a
-pristine image, so it only ever exercises a *fresh install*. A defect that only
-affects a machine moving from an older state is invisible to it — by
-construction, not by oversight.
+pristine image, so it only ever exercises a fresh install. A defect that only
+affects a machine moving from an older state is invisible to it, by
+construction and not by oversight.
 
 That is not hypothetical. Adding `.chezmoi.toml.tmpl` introduced a
 `computerName` key, and script 00 read it directly. On a fresh machine
 `chezmoi init` always writes that key, so six certification runs passed. On this
-Mac, whose chezmoi config predated the template, the key did not exist — and
-chezmoi renders with `missingkey=error`, so the script did not skip, it failed
-to render, and took the whole apply down with it. The script now uses `hasKey`
-and degrades to a no-op.
+Mac, whose chezmoi config predated the template, the key did not exist, and
+chezmoi renders with `missingkey=error`, so the script did not skip. It failed
+to render and stopped the whole apply. The script now uses `hasKey` and does
+nothing when the key is missing.
 
-The general rule: **a from-scratch certification says nothing about migration.**
-Anything that reads state written by an earlier version of this repo needs
-testing on a machine that has that state — which means this one. Run
-`./certification/verify.sh` here after pulling, not just in the VM.
+The general rule is that **a from-scratch certification says nothing about
+migration.** Anything that reads state written by an earlier version of this
+repo needs testing on a machine that has that state, which means this one. Run
+`./certification/verify.sh` here after pulling, not only in the VM.
 
-Beyond that: anything hardware-bound (Touch ID, the printer utility) and any
+Beyond that, anything hardware-bound (Touch ID, the printer utility) and any
 cask whose installer wants a system extension may behave differently in a VM
-than on metal. Certification proves the *procedure*, not every pixel of the
-result.
+than on real hardware. Certification proves the procedure, not every detail of
+the result.
 
 ---
 
@@ -2045,14 +2053,14 @@ remedy.
 | Whole file is secret | **age encryption.** `chezmoi add --encrypt ~/.gem/credentials` |
 | SSH private keys, signing keys | **Don't manage it at all.** Encryption reduces exposure; it does not make a public repo an appropriate home for a private key. Provision by hand, per machine. |
 
-`private_dot_ssh/private_config` is managed and public — it is only the SSH
-*config*. `private_dot_ssh/private_authorized_keys.tmpl` holds public keys,
+`private_dot_ssh/private_config` is managed and public, because it is only the
+SSH config. `private_dot_ssh/private_authorized_keys.tmpl` holds public keys,
 which are safe to publish. The private keys (`id_ed25519_cortex` and the
 others) are deliberately not in this repo, and `dot_gitignore` blocks
 `.ssh/id_*` and `.ssh/*.pub` from ever being committed by accident.
 
 For every host, the config forwards no agent and sets `StrictHostKeyChecking
-accept-new`: a host seen for the first time is added to `known_hosts` without
+accept-new`. A host seen for the first time is added to `known_hosts` without
 a question, and a host whose key has changed is refused. When a machine has
 been rebuilt its key is new, and ssh stops with "REMOTE HOST IDENTIFICATION
 HAS CHANGED". Having confirmed the rebuild is the reason, remove the old key
@@ -2060,8 +2068,8 @@ with `ssh-keygen -R <name>` and connect again.
 
 ### The bootstrap ordering problem
 
-1Password templates create a chicken-and-egg: `chezmoi apply` needs `op`, but
-`op` arrives via the Brewfile, which *is* the apply. The `op` CLI is also a
+1Password templates create an ordering problem. `chezmoi apply` needs `op`, but
+`op` arrives via the Brewfile, which is the apply. The `op` CLI is also a
 separate package from the desktop app and needs CLI integration enabled there
 before it will unlock. A rebuild using secret templates is three steps:
 
@@ -2071,7 +2079,7 @@ op signin
 chezmoi init --apply --branch stable jcouball/mac-dev-config
 ```
 
-Worth weighing against keeping secret-bearing files out entirely, which keeps
+Weigh that against keeping secret-bearing files out entirely, which keeps
 the bootstrap at one command.
 
 ### If something leaks
@@ -2098,14 +2106,14 @@ this repo is public.
   secret would be handled if a file needed one.
 - **Warp's settings.** Warp writes them to `~/.warp/settings.toml` and carries
   some of them between devices with its own Settings Sync, but not the terminal
-  font. The file is not managed here: Warp is being replaced by another
+  font. The file is not managed here, because Warp is being replaced by another
   terminal, and whether Warp reads a restored `settings.toml` on a fresh machine
   has not been tested. A rebuild brings back the application and whatever
   Settings Sync carries; the rest is step one of the by-hand list in
   [Rebuild from nothing](#rebuild-from-nothing).
 - **VS Code settings** (as opposed to the extension list). Settings Sync owns
   those; the Brewfile owns which extensions are installed.
-- **macOS system preferences.** No `defaults write` bank here. They are
+- **macOS system preferences.** There is no `defaults write` bank here. They are
   reproducible in principle and miserable in practice: undocumented keys, values
   that change between releases, and settings that need a logout to take effect.
   The computer name is one exception, because a rebuild must not silently
@@ -2113,9 +2121,9 @@ this repo is public.
   machines drive this one over ssh.
 - **Per-project dependencies.** Gemfiles, `package.json`, project-level
   `.tool-versions`. These belong to their repos.
-- **App Store app *data*.** The apps are declared; their contents are not.
+- **App Store app data.** The apps are declared; their contents are not.
 - **Signing in to Tailscale.** It needs a person and a browser. The repo
-  installs the right variant and starts the daemon:
+  installs the right variant and starts the daemon.
   [Tailscale](#tailscale) has the by-hand part.
 
 ---
@@ -2123,9 +2131,9 @@ this repo is public.
 ## Small gotchas
 
 - **`brew bundle check` reports outdated packages as unsatisfied.** Set
-  `HOMEBREW_BUNDLE_NO_UPGRADE=1` when you want to know what is *missing* rather
-  than what is merely stale — `verify.sh` does exactly this, or the genuinely
-  missing entries drown in a list of things that just want upgrading.
+  `HOMEBREW_BUNDLE_NO_UPGRADE=1` when you want to know what is missing and not
+  what is only out of date. `verify.sh` does this, or the missing entries are
+  lost in a list of packages that only want upgrading.
 - **Script 06 runs only when Power Protect's state changes.** If it skips
   taking ownership of `powerProtect.scpt` because sudo was not available, it
   warns once and does not try again on the next apply. To make it run again,
@@ -2137,8 +2145,8 @@ this repo is public.
   sudo -v && chezmoi apply
   ```
 
-  Do not delete the whole `entryState` bucket for this: that reruns every
-  `run_onchange_` script, `brew bundle` included.
+  Do not delete the whole `entryState` bucket for this, because that reruns
+  every `run_onchange_` script, `brew bundle` included.
 - **Warp fails Gatekeeper after a Homebrew install or upgrade.** Homebrew
   quarantines every cask it installs, and Warp staples its notarization ticket
   to the DMG rather than the app, so the first launch can fail with "Apple
@@ -2163,11 +2171,11 @@ this repo is public.
   same sitting, or the next `chezmoi apply` will quietly put the old one back.
 - **VS Code extension packs are always double-declared, and can race.** A pack
   installs its members, `brew bundle dump` records everything installed, so the
-  pack *and* each member end up in `.Brewfile`. `brew bundle` then installs in
+  pack and each member end up in `.Brewfile`. `brew bundle` then installs in
   parallel and two processes can unpack the same extension into the same
   directory, failing with `ENOTEMPTY: directory not empty`. This is structural,
-  not a mistake to be tidied away: `vscjava.vscode-java-pack` declares six of
-  its own members, and all six are wanted. Script 02 retries once with
+  not a mistake to be tidied away, because `vscjava.vscode-java-pack` declares
+  six of its own members, and all six are wanted. Script 02 retries once with
   `HOMEBREW_BUNDLE_JOBS=1`, which cannot collide.
 - **Uninstalling a pack uninstalls its members too.** Removing
   `vscode-remote-extensionpack` also removed `remote-containers` and
@@ -2175,13 +2183,13 @@ this repo is public.
   after removing any pack.
 - **`brew bundle` upgrades by default**, which is why script 02 exports
   `HOMEBREW_BUNDLE_NO_UPGRADE=1`. Without it, a one-line Brewfile edit turned
-  `chezmoi apply` into a bulk upgrade of every outdated package — 19 of them on
-  the run that caught this, Docker Desktop and Chrome among them, while they
+  `chezmoi apply` into a bulk upgrade of every outdated package. There were 19
+  on the run that caught this, Docker Desktop and Chrome among them, while they
   were running. Installing what is declared is layer 1's job; upgrading is
   layer 5's. `topgrade` is how you ask for the second one.
 - **`brew bundle dump` cannot see through asdf shims.** Homebrew runs
-  subprocesses with a scrubbed `PATH` — `Library/Homebrew/shims/shared`,
-  `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin` and nothing else — so an asdf shim,
+  subprocesses with a scrubbed `PATH` that holds `Library/Homebrew/shims/shared`,
+  `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin` and nothing else, so an asdf shim,
   whose body is `exec asdf exec "go" "$@"`, cannot find `asdf`:
 
   ```console
@@ -2191,42 +2199,41 @@ this repo is public.
 
   Homebrew Bundle can record `go` and `cargo` entries, so `dump` probes those
   toolchains and silently records none. If you ever start relying on `go` or
-  `cargo` lines in the Brewfile, they will be quietly empty. Nothing else in the
-  dump is affected — formulae, casks, taps, `vscode` and `mas` are all fine.
-- **Three provisioning scripts need sudo** — 00 (computer name), 05 (linking
-  openjdk) and 06 (Power Protect's script) — but **never run
+  `cargo` lines in the Brewfile, they will be missing. Nothing else in the dump
+  is affected. Formulae, casks, taps, `vscode` and `mas` are all fine.
+- **Three provisioning scripts need sudo:** 00 (computer name), 05 (linking
+  openjdk) and 06 (Power Protect's script). **Never run
   `sudo chezmoi apply`.** The scripts call `sudo` themselves for the one command
-  that needs it. Running chezmoi *as*
-  root breaks the Brewfile step outright, because Homebrew refuses to run as
-  root, and risks chezmoi writing root-owned files into your home directory.
-  Scripts 00 and 02 refuse to start as root for that reason. The correct
-  incantation caches the credential first:
+  that needs it. Running chezmoi as root breaks the Brewfile step, because
+  Homebrew refuses to run as root, and risks chezmoi writing root-owned files
+  into your home directory. Scripts 00 and 02 refuse to start as root for that
+  reason. The correct command caches the credential first:
 
   ```bash
   sudo -v && chezmoi apply -v
   ```
 
 - **A failed script stays pending only if it exits non-zero.** Script 02
-  deliberately does not: it reports a failing `brew bundle` and exits 0, so that
+  deliberately does not. It reports a failing `brew bundle` and exits 0, so that
   one bad package cannot abort the whole apply. The cost is that chezmoi records
   it as done and will not retry until `.Brewfile` changes. That is the trade,
-  and it is why `verify.sh` is the arbiter rather than `chezmoi status` — a clean
-  status has already, once, sat over a Brewfile step that never ran.
+  and it is why `verify.sh` decides and `chezmoi status` does not. A clean
+  status has already, once, covered a Brewfile step that never ran.
 
 - **A changed `.chezmoi.toml.tmpl` needs `chezmoi init`, not `chezmoi apply`.**
-  chezmoi says so itself — *"config file template has changed, run chezmoi init
-  to regenerate config file"* — and until you do, any template reading a new key
-  fails to render. `chezmoi init` re-prompts for anything unanswered and leaves
+  chezmoi says so itself, with "config file template has changed, run chezmoi
+  init to regenerate config file", and until you do, any template reading a new
+  key fails to render. `chezmoi init` re-prompts for anything unanswered and leaves
   the rest alone.
 - **`chezmoi init` does not pull on an already-initialised machine.** Running
   `chezmoi init --apply <repo>` where `~/.local/share/chezmoi` already exists
-  applies the checkout that is *already there*, so a fix you have just pushed is
-  silently not used. It cost a whole diagnostic cycle: the run behaved exactly
-  as before, because it was running exactly the code as before. Use `chezmoi
-  update`, which pulls and then applies. A real rebuild is unaffected — a fresh
-  machine has nothing to be stale.
+  applies the checkout that is already there, so a fix you have just pushed is
+  silently not used. It cost a whole diagnostic cycle, because the run behaved
+  exactly as before while running the same code as before. Use `chezmoi
+  update`, which pulls and then applies. A real rebuild is unaffected, because
+  a fresh machine has no old checkout.
 - **`chezmoi re-add` writes to the chezmoi source directory**, which is
-  `~/.local/share/chezmoi`, *not* whatever clone of this repo you happen to be
+  `~/.local/share/chezmoi`, not whatever clone of this repo you happen to be
   editing in. Keeping a second working copy (say `~/github/jcouball/`) means
   `re-add` silently updates the other one, and a `git diff` where you are
   standing shows nothing at all. `chezmoi cd` goes to the source directory, and
@@ -2234,8 +2241,8 @@ this repo is public.
 - **`--global` resolves to `~/.Brewfile` only by fallback.** Homebrew looks at
   `$HOMEBREW_BUNDLE_FILE_GLOBAL`, then `$XDG_CONFIG_HOME/homebrew/Brewfile` if
   `XDG_CONFIG_HOME` is set, then `~/.homebrew/Brewfile`, and only then
-  `~/.Brewfile`. `~/.homebrew/` **does** exist here — `dot_homebrew/brew.env`
-  puts it there — so if a `Brewfile` ever lands in it, every `dump` in this
+  `~/.Brewfile`. `~/.homebrew/` does exist here, because `dot_homebrew/brew.env`
+  puts it there, so if a `Brewfile` ever lands in it, every `dump` in this
   README silently starts writing to a file chezmoi does not manage. `brew bundle
   list --global | head` tells you which file is really being read.
 - **There are two possible `brew.env` locations and both exist here.** The
@@ -2256,8 +2263,8 @@ this repo is public.
   trust and fail to load on the next machine.
 - **A pty is required to test an interactive shell.** `zsh -ic exit` without one
   cannot enable job control, and powerlevel10k's gitstatus emits six lines of
-  alarming and completely meaningless output. `script -q /dev/null zsh -ic exit`
+  alarming, meaningless output. `script -q /dev/null zsh -ic exit`
   gives it a pty and the noise disappears.
-- **`chezmoi status` compares file contents only.** It will happily report a
-  clean machine that has no Ruby installed. `./certification/verify.sh` is the
+- **`chezmoi status` compares file contents only.** It reports a clean machine even
+  when no Ruby is installed. `./certification/verify.sh` is the
   one that looks at outcomes.
