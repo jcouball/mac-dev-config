@@ -603,6 +603,178 @@ Verify **outcomes, not exit codes**. A script returning zero has proved nothing;
 that is the entire argument of [Certification](#certification), and it is why
 `certify.sh` verifies even when the bootstrap exits non-zero.
 
+#### The certified run
+
+Each certification is an annotated tag on the commit it certifies, named
+`certified/<date>-<short commit>`. The tag's message holds the result:
+
+```bash
+git fetch --tags
+git tag -l 'certified/*' --sort=-creatordate | head -1    # the latest
+git tag -n99 -l 'certified/*'                             # all of them, with results
+```
+
+```text
+Certified 0248e29 on 2026-11-23
+
+VM result:            51 passed, 0 failed, 0 warnings, 2 excluded
+Real-hardware result: 51 passed, 0 failed, 0 warnings, 0 excluded
+
+Guest:        macOS 27.0.1, 6 CPU / 8 GB / 100 GB, user certuser
+Host:         Neuromancer, macOS 27.2.1
+Built from:   branch fix/homebrew-path-in-ssh-commands at 2b947d7
+Tree:         1eb83e81fa018a022927a871678fbc6dac43537e
+```
+
+What changed between two certifications is in the commits between their tags:
+`git log <older tag>..<newer tag>`. A tag has one more line, `Triggered by:`,
+when `record.sh` was given `--reason "<one line>"`. That is for a trigger no
+commit records: a macOS upgrade, a new base VM, or a second run of a commit
+that has not changed.
+
+Certification is two halves, and a tag records both. `certify.sh` proves
+the *procedure* against a machine with nothing on it. `verify.sh` run here,
+without `SKIP_MAS`, proves the three entries a VM structurally cannot reach —
+so nothing is excluded on that side, and nothing is taken on trust.
+
+`certification/record.sh` makes the tag, and makes it only when both halves
+are about the same commit; it then moves `stable` to that commit.
+[Record a run and move stable](#record-a-run-and-move-stable) says when to run
+it. A tag that exists therefore always means a full
+certification. `Built from` names what the VM cloned: `main`, or the branch
+and the commit it was at before a rebase merge gave the change a new commit.
+
+The real-hardware half comes from the Mac that recorded the certification,
+which is the one being developed on at the time; the `Host` line says which.
+A commit has one tag, from one Mac. On the other Mac, after `stable` has moved
+and `chezmoi update` has run, `verify.sh` should give the same counts.
+
+The tags are not signed. A ruleset on `certified/*` stops one being deleted or
+moved, so a record cannot change after it is made. To correct a wrong tag,
+turn the ruleset off first, on purpose.
+
+The certifications made before `record.sh` existed were tagged by hand from
+the table this section used to hold. Their messages have the same fields, say
+`not recorded` where the table did not have a value, and end with a line saying
+they were tagged by hand. The two oldest are VM runs with no real-hardware
+half. The three newest also give cortex's result. The count of checks
+changes from tag to tag as `verify.sh` gains or drops checks; that is
+expected, and is why a tightened check triggers re-certification.
+
+The two exclusions are the things an Apple Silicon VM structurally cannot
+do — the 14 App Store apps and `zoom`. (`postgresql@17`'s service was a third
+until the formula was removed from `.Brewfile`.) They are
+reported as `SKIP`, never `WARN`: a warning you are expected to ignore on every
+run teaches you to ignore warnings, which is the same argument this README makes
+about false chezmoi drift. `WARN` means look at it; `SKIP` means a declared,
+permanent limitation with nothing to be done about it here.
+
+### The base image
+
+One-time, and worth keeping forever: reverting costs seconds, rebuilding this
+environment costs an hour.
+
+tart is declared in `.Brewfile`, so a rebuilt Mac can re-certify itself without
+an undeclared prerequisite in the recovery path. The cost is that the
+certification VM installs tart too, where it is useless — Apple Silicon has no
+nested virtualization, so a VM cannot create VMs. A few unused megabytes in a
+throwaway machine is cheaper than a hole in the emergency procedure.
+
+```bash
+# --disk-size MUST be set here. It cannot be fixed later: `tart set --disk-size`
+# grows the virtual disk but not the APFS container inside it, and the container
+# cannot be grown afterwards either, because macOS puts the Recovery partition
+# *after* the data container -- so the new space is on the far side of it and
+# `diskutil apfs resizeContainer` fails with -69519.
+#
+# The default 50 GB yields ~41 GiB usable, and `brew bundle` exhausts it partway
+# through, reporting 113 failed package installs rather than "the disk is full".
+tart create --from-ipsw=latest --disk-size 100 neuromancer-base
+
+# CPU and memory *can* be changed later; only the disk cannot.
+# --display units are POINTS for macOS guests, not pixels, so 1920x1080 is a
+# logical display larger than a 14" MacBook Pro's own screen and the window will
+# not fit. 1280x800 fits any laptop; --display-refit then lets the guest follow
+# the window as you resize it.
+tart set neuromancer-base --cpu 6 --memory 8192 \
+                          --display 1280x800 --display-refit
+
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519_neuromancer_certvm \
+  -C 'mac-dev-config certification VM'
+
+tart run neuromancer-base
+```
+
+Complete Setup Assistant, naming the account **`certuser`, not `james`** —
+several of the defects in
+[What a clean machine found](#what-a-clean-machine-found) are only visible to
+a user who is not you, and
+`.gitconfig` was broken for every other account for years. `certify.sh` expects
+that name; override with `CERT_USER` if you pick another.
+
+**Decline everything optional.** The base image should be as close to bare macOS
+as possible: anything switched on is machine state that is not in this repo, and
+it widens the gap between "clean machine" and the machine certification actually
+runs on.
+
+| Setup Assistant asks | Answer | Why |
+| --- | --- | --- |
+| **FileVault** | **No** | Not merely unnecessary — it *breaks the harness*. FileVault requires pre-boot authentication, and `certify.sh` boots the clone with `--no-graphics` and waits for SSH. An encrypted guest sits at an unlock screen nobody can type into, never brings up the network, and times out every run. On a real Mac, turn it on. |
+| **Location Services** | No | Nothing in the Brewfile or the scripts uses it. Declining means macOS asks for a time zone by hand — **set it correctly**. Every step of the bootstrap is an HTTPS download, and a badly wrong clock fails TLS validation with certificate errors rather than anything that says "your clock is wrong". `sudo sntp -sS time.apple.com` fixes it after the fact. |
+| **Apple ID** | No | The App Store cannot be signed into in a VM at all, and iCloud has nothing to sync here. |
+| **Automatic updates** | No | The base image must be a *fixed* macOS version. If it updates itself, a failing run might be failing because macOS moved rather than because the repo did — and the clean image you revert to is no longer the one you certified against. Clones inherit the setting too, so a run could pull a multi-gigabyte OS update while competing for the same disk and bandwidth as 121 packages. On the real Mac, topgrade's `system` step does this deliberately instead. |
+| **Siri, analytics, Screen Time, Apple Pay, Find My** | No | Background services that add noise and state, and buy nothing. |
+
+Everything after that is one command, because typing into a VM window is
+miserable and error-prone. Boot the base image with this repo's
+`certification/` directory shared in:
+
+```bash
+cp ~/.ssh/id_ed25519_neuromancer_certvm.pub certification/
+tart run --dir=cert:"$PWD/certification":ro neuromancer-base
+```
+
+Then, in the VM's Terminal:
+
+```bash
+"/Volumes/My Shared Files/cert/prepare-base-vm.sh"
+```
+
+That installs the public key, grants passwordless sudo, and turns on Remote
+Login — the three things `certify.sh` needs to drive the VM unattended, none of
+which are part of the rebuild being certified. It verifies each one rather than
+assuming, and stops if Remote Login needs the GUI toggle, which it does on a
+fresh install: `systemsetup` requires Full Disk Access that a new Terminal.app
+does not have.
+
+The public key is also in
+`private_dot_ssh/private_authorized_keys.tmpl`, on the line for the account
+`certuser`. The apply replaces the VM's `~/.ssh/authorized_keys` with that
+file, and `certify.sh` logs in again afterwards. So a new certification key
+has to go in the template in the same change, or the run locks itself out of
+the VM partway through and ends with `verify.sh` unable to connect.
+
+Then **shut down and never boot `neuromancer-base` again.** `certify.sh` clones
+it; booting the base itself lets it drift, at which point it is no longer a
+clean machine.
+
+Display changes only take effect at the next boot — `tart set` accepts them on a
+running VM and exits zero, which looks like it worked. To resize a VM that is
+already running, change the resolution inside the guest instead: System Settings
+→ Displays.
+
+#### Why not copy and paste
+
+tart does support clipboard sharing, but on a macOS guest it requires
+`tart-guest-agent` installed *inside* the VM — which is itself something you
+would have to get in there first. The directory share above works from first
+boot with no agent, no networking and no clipboard. `tart run --vnc` is the
+other option: Screen Sharing supports copy and paste, but it needs Remote Login
+already on, so it cannot help with the step that turns Remote Login on.
+
+Apple's licence permits two macOS VMs on a Mac host. The clone is APFS
+copy-on-write, so it costs seconds and almost no disk.
+
 ---
 
 ## System tools vs project runtimes
@@ -1611,73 +1783,12 @@ A clean `chezmoi diff` proves the repo describes this machine. It says nothing
 about whether the repo can *produce* one. So the rebuild is run against a
 throwaway macOS VM, as a user who is not `james`.
 
-### The certified run
+[Re-certify the rebuild](#re-certify-the-rebuild) says how to run one,
+[The certified run](#the-certified-run) how the result is recorded, and
+[The base image](#the-base-image) how to make the VM a run starts from.
 
-Each certification is an annotated tag on the commit it certifies, named
-`certified/<date>-<short commit>`. The tag's message holds the result:
-
-```bash
-git fetch --tags
-git tag -l 'certified/*' --sort=-creatordate | head -1    # the latest
-git tag -n99 -l 'certified/*'                             # all of them, with results
-```
-
-```text
-Certified 0248e29 on 2026-11-23
-
-VM result:            51 passed, 0 failed, 0 warnings, 2 excluded
-Real-hardware result: 51 passed, 0 failed, 0 warnings, 0 excluded
-
-Guest:        macOS 27.0.1, 6 CPU / 8 GB / 100 GB, user certuser
-Host:         Neuromancer, macOS 27.2.1
-Built from:   branch fix/homebrew-path-in-ssh-commands at 2b947d7
-Tree:         1eb83e81fa018a022927a871678fbc6dac43537e
-```
-
-What changed between two certifications is in the commits between their tags:
-`git log <older tag>..<newer tag>`. A tag has one more line, `Triggered by:`,
-when `record.sh` was given `--reason "<one line>"`. That is for a trigger no
-commit records: a macOS upgrade, a new base VM, or a second run of a commit
-that has not changed.
-
-Certification is two halves, and a tag records both. `certify.sh` proves
-the *procedure* against a machine with nothing on it. `verify.sh` run here,
-without `SKIP_MAS`, proves the three entries a VM structurally cannot reach —
-so nothing is excluded on that side, and nothing is taken on trust.
-
-`certification/record.sh` makes the tag, and makes it only when both halves
-are about the same commit; it then moves `stable` to that commit.
-[Record a run and move stable](#record-a-run-and-move-stable) says when to run
-it. A tag that exists therefore always means a full
-certification. `Built from` names what the VM cloned: `main`, or the branch
-and the commit it was at before a rebase merge gave the change a new commit.
-
-The real-hardware half comes from the Mac that recorded the certification,
-which is the one being developed on at the time; the `Host` line says which.
-A commit has one tag, from one Mac. On the other Mac, after `stable` has moved
-and `chezmoi update` has run, `verify.sh` should give the same counts.
-
-The tags are not signed. A ruleset on `certified/*` stops one being deleted or
-moved, so a record cannot change after it is made. To correct a wrong tag,
-turn the ruleset off first, on purpose.
-
-The certifications made before `record.sh` existed were tagged by hand from
-the table this section used to hold. Their messages have the same fields, say
-`not recorded` where the table did not have a value, and end with a line saying
-they were tagged by hand. The two oldest are VM runs with no real-hardware
-half. The three newest also give cortex's result. The count of checks
-changes from tag to tag as `verify.sh` gains or drops checks; that is
-expected, and is why a tightened check triggers re-certification.
-
-The two exclusions are the things an Apple Silicon VM structurally cannot
-do — the 14 App Store apps and `zoom`. (`postgresql@17`'s service was a third
-until the formula was removed from `.Brewfile`.) They are
-reported as `SKIP`, never `WARN`: a warning you are expected to ignore on every
-run teaches you to ignore warnings, which is the same argument this README makes
-about false chezmoi drift. `WARN` means look at it; `SKIP` means a declared,
-permanent limitation with nothing to be done about it here.
-
-It took six runs. One repo defect was found by the very first bootstrap that
+The first certification took six runs. One repo defect was found by the very
+first bootstrap that
 executed; three more were found once it got further; and four were defects in
 the harness itself, which is its own lesson. The table below is the whole
 inventory.
@@ -1877,110 +1988,6 @@ Beyond that: anything hardware-bound (Touch ID, the printer utility) and any
 cask whose installer wants a system extension may behave differently in a VM
 than on metal. Certification proves the *procedure*, not every pixel of the
 result.
-
-### Building the base VM
-
-One-time, and worth keeping forever: reverting costs seconds, rebuilding this
-environment costs an hour.
-
-tart is declared in `.Brewfile`, so a rebuilt Mac can re-certify itself without
-an undeclared prerequisite in the recovery path. The cost is that the
-certification VM installs tart too, where it is useless — Apple Silicon has no
-nested virtualization, so a VM cannot create VMs. A few unused megabytes in a
-throwaway machine is cheaper than a hole in the emergency procedure.
-
-```bash
-# --disk-size MUST be set here. It cannot be fixed later: `tart set --disk-size`
-# grows the virtual disk but not the APFS container inside it, and the container
-# cannot be grown afterwards either, because macOS puts the Recovery partition
-# *after* the data container -- so the new space is on the far side of it and
-# `diskutil apfs resizeContainer` fails with -69519.
-#
-# The default 50 GB yields ~41 GiB usable, and `brew bundle` exhausts it partway
-# through, reporting 113 failed package installs rather than "the disk is full".
-tart create --from-ipsw=latest --disk-size 100 neuromancer-base
-
-# CPU and memory *can* be changed later; only the disk cannot.
-# --display units are POINTS for macOS guests, not pixels, so 1920x1080 is a
-# logical display larger than a 14" MacBook Pro's own screen and the window will
-# not fit. 1280x800 fits any laptop; --display-refit then lets the guest follow
-# the window as you resize it.
-tart set neuromancer-base --cpu 6 --memory 8192 \
-                          --display 1280x800 --display-refit
-
-ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519_neuromancer_certvm \
-  -C 'mac-dev-config certification VM'
-
-tart run neuromancer-base
-```
-
-Complete Setup Assistant, naming the account **`certuser`, not `james`** —
-several of the defects above are only visible to a user who is not you, and
-`.gitconfig` was broken for every other account for years. `certify.sh` expects
-that name; override with `CERT_USER` if you pick another.
-
-**Decline everything optional.** The base image should be as close to bare macOS
-as possible: anything switched on is machine state that is not in this repo, and
-it widens the gap between "clean machine" and the machine certification actually
-runs on.
-
-| Setup Assistant asks | Answer | Why |
-| --- | --- | --- |
-| **FileVault** | **No** | Not merely unnecessary — it *breaks the harness*. FileVault requires pre-boot authentication, and `certify.sh` boots the clone with `--no-graphics` and waits for SSH. An encrypted guest sits at an unlock screen nobody can type into, never brings up the network, and times out every run. On a real Mac, turn it on. |
-| **Location Services** | No | Nothing in the Brewfile or the scripts uses it. Declining means macOS asks for a time zone by hand — **set it correctly**. Every step of the bootstrap is an HTTPS download, and a badly wrong clock fails TLS validation with certificate errors rather than anything that says "your clock is wrong". `sudo sntp -sS time.apple.com` fixes it after the fact. |
-| **Apple ID** | No | The App Store cannot be signed into in a VM at all, and iCloud has nothing to sync here. |
-| **Automatic updates** | No | The base image must be a *fixed* macOS version. If it updates itself, a failing run might be failing because macOS moved rather than because the repo did — and the clean image you revert to is no longer the one you certified against. Clones inherit the setting too, so a run could pull a multi-gigabyte OS update while competing for the same disk and bandwidth as 121 packages. On the real Mac, topgrade's `system` step does this deliberately instead. |
-| **Siri, analytics, Screen Time, Apple Pay, Find My** | No | Background services that add noise and state, and buy nothing. |
-
-Everything after that is one command, because typing into a VM window is
-miserable and error-prone. Boot the base image with this repo's
-`certification/` directory shared in:
-
-```bash
-cp ~/.ssh/id_ed25519_neuromancer_certvm.pub certification/
-tart run --dir=cert:"$PWD/certification":ro neuromancer-base
-```
-
-Then, in the VM's Terminal:
-
-```bash
-"/Volumes/My Shared Files/cert/prepare-base-vm.sh"
-```
-
-That installs the public key, grants passwordless sudo, and turns on Remote
-Login — the three things `certify.sh` needs to drive the VM unattended, none of
-which are part of the rebuild being certified. It verifies each one rather than
-assuming, and stops if Remote Login needs the GUI toggle, which it does on a
-fresh install: `systemsetup` requires Full Disk Access that a new Terminal.app
-does not have.
-
-The public key is also in
-`private_dot_ssh/private_authorized_keys.tmpl`, on the line for the account
-`certuser`. The apply replaces the VM's `~/.ssh/authorized_keys` with that
-file, and `certify.sh` logs in again afterwards. So a new certification key
-has to go in the template in the same change, or the run locks itself out of
-the VM partway through and ends with `verify.sh` unable to connect.
-
-Then **shut down and never boot `neuromancer-base` again.** `certify.sh` clones
-it; booting the base itself lets it drift, at which point it is no longer a
-clean machine.
-
-Display changes only take effect at the next boot — `tart set` accepts them on a
-running VM and exits zero, which looks like it worked. To resize a VM that is
-already running, change the resolution inside the guest instead: System Settings
-→ Displays.
-
-### Why not copy and paste
-
-tart does support clipboard sharing, but on a macOS guest it requires
-`tart-guest-agent` installed *inside* the VM — which is itself something you
-would have to get in there first. The directory share above works from first
-boot with no agent, no networking and no clipboard. `tart run --vnc` is the
-other option: Screen Sharing supports copy and paste, but it needs Remote Login
-already on, so it cannot help with the step that turns Remote Login on.
-
-Apple's licence permits two macOS VMs on a Mac host. The clone is APFS
-copy-on-write, so it costs seconds and almost no disk.
 
 ---
 
