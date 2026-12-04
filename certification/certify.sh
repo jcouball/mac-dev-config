@@ -6,7 +6,7 @@
 # A clean `chezmoi diff` proves the repo describes this machine. It says nothing
 # about whether the repo can *produce* one. That is what this script tests.
 #
-# Runs on the host. Requires tart and a prepared base VM -- see "Certification"
+# Runs on the host. Requires tart and a prepared base VM -- see "The base image"
 # in the README for how to build one. Nothing here touches your real Mac.
 #
 # Usage:
