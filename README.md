@@ -742,7 +742,7 @@ dot_claude/skills/rex/SKILL.md     Claude Code: the Rex skill, which asks the in
   run_onchange_after_07_sshd_remote_login.sh.tmpl                  key-only sshd, then Remote Login on
   run_after_08_git_hooks_path.sh.tmpl                              points the source's git at .githooks
   run_after_09_tailscale_daemon.sh                                 the Tailscale daemon, on a Mac with no battery
-  run_after_10_install_rex.sh                                      Rex, from its publisher's disk image, when it is missing
+  run_after_10_install_rex.sh                                      Rex, from its publisher's disk image, when it is missing; its settings, on every apply
   run_after_99_brew_bundle_check.sh                                fails the apply if a .Brewfile entry is missing
 
 certification/
@@ -1109,9 +1109,10 @@ with nobody logged in at the desktop. Nothing starts it at boot:
 `rex server install` does not support macOS. No Rex network listener is
 turned on, so there is nothing for the firewall or the tailnet to allow.
 
-**Script 10 writes five settings when it installs the app**, into the app's
-preferences (`com.superlogical.rex`), before the app is first opened. The app
-keeps what it finds there.
+**Script 10 keeps five settings**, which are seven keys in the app's
+preferences (`com.superlogical.rex`). It writes them when it installs the
+app, before the app is first opened, and the app keeps what it finds there.
+On every later apply it reads them and writes again any that has changed.
 
 - Updates are downloaded and offered, and none installs until asked, as with
   Homebrew (`RexAppUpdateAutomation` is `download`). In the app this is
@@ -1144,10 +1145,16 @@ keeps what it finds there.
   first launch as well: if the prompt shows boxes where its symbols should
   be, set it under Settings > Terminal > Typography.
 
-The script writes them only with the install, and `verify.sh` checks the
-first two. On a Mac that already has Rex, change them in the app: the update
-setting where the app shows its updates, and session naming in Settings >
-Integrations > Agent Behavior.
+A setting changed in the app goes back at the next `chezmoi apply`. The
+script prints a line for each key it corrects, with the value it found, and
+nothing when all seven are right. `verify.sh` checks all seven. To change one
+for good, change the value in script 10 and in `verify.sh`.
+
+A write does not reach a running Rex, which reads its settings when it
+starts: after a correction, quit and reopen it. That was tried on 2026-12-04
+with `Workspace.tabStyle` and Rex 1.0.1. The new value changed nothing while
+the app ran, the app did not write the key back when it quit, and it used the
+new value at its next start. The other six keys were not tried.
 
 **Set by hand, once on each Mac, after opening the app:** the other machines,
 each with "Add Remote Host…" from the command palette: `ssh://cortex` or

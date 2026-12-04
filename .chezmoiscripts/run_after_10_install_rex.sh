@@ -10,7 +10,8 @@
 #
 # It downloads the publisher's disk image and copies Rex.app to /Applications
 # when no Rex.app is there. An installed Rex is left alone: the app updates
-# itself, and this script never replaces it.
+# itself, and this script never replaces it. Seven of the app's settings are
+# another matter: the script keeps those on every apply.
 #
 # THE APP IS CHECKED BEFORE IT IS COPIED. curl does not mark a download as
 # quarantined, so Gatekeeper would not look at this app when it is first
@@ -19,9 +20,10 @@
 # team is checked instead of a checksum, because the address always serves
 # the newest release and a checksum would break on every one.
 #
-# SOME OF THE APP'S SETTINGS ARE WRITTEN WHEN IT IS INSTALLED, into its
-# preferences, before it has ever been opened. The app keeps what it finds
-# there: tried on cortex on 2026-12-03, with each of the first two keys.
+# SEVEN OF THE APP'S SETTINGS ARE KEPT, in its preferences. With the install
+# they are written before the app has ever been opened, and the app keeps
+# what it finds there: tried on cortex on 2026-12-03, with each of the first
+# two keys.
 #
 #   RexAppUpdateAutomation = download   Updates are downloaded and offered,
 #                                       and none installs until asked. The
@@ -60,9 +62,21 @@
 #                                       the one Warp was set to by hand. Found
 #                                       and untried in the same way.
 #
-# They are written only here, with the install. On a Mac that has Rex, the
-# settings are the app's to keep, and verify.sh says when one of the first
-# two has moved. It does not look at the layout, the icon or the font.
+# ON EVERY APPLY AFTER THAT, each of the seven is read, and one that is not
+# as above is written again. The script prints a line for each one it
+# corrects, with what it found, and says nothing when all seven are right. So
+# a setting changed in the app goes back at the next apply: to change one for
+# good, change it here and in verify.sh, which checks all seven.
+#
+# A write does not reach a running Rex. Tried on Neuromancer on 2026-12-04
+# with Rex 1.0.1 and Workspace.tabStyle: written while the app ran, the new
+# value changed nothing, a new window included; the app did not write the key
+# back when it quit; and it used the new value when it next started. So the
+# script writes whether or not Rex is running, and when it is, says that the
+# correction shows once Rex is reopened. The other six keys were not tried.
+#
+# The comparison is of what `defaults read` prints, which is 1 for a boolean
+# that is true. A key holding the right value as another type passes.
 #
 # NOTHING ELSE IS SET UP HERE. The `rex` command is a link chezmoi manages,
 # ~/.local/bin/rex, into the app bundle. The agent skill is a file chezmoi
@@ -77,7 +91,7 @@
 # fail its certification with Rex installed. A run_ script is never pending
 # in that sense, and .chezmoi.toml.tmpl leaves such scripts out of
 # `chezmoi status`. On an apply where Rex is installed, this one tests for a
-# folder and exits.
+# folder, reads the seven settings and exits.
 #
 # No sudo: an administrator can write to /Applications.
 
@@ -97,8 +111,52 @@ SIGNING_TEAM="AG92C3PT77"
 # Where the app keeps its settings.
 PREFS_DOMAIN="com.superlogical.rex"
 
-# Said nothing about, because this is every apply but the first.
+# The settings this script keeps: see the top of this file. Each line is a
+# key, the type `defaults write` is given, and the value.
+SETTINGS=(
+  "RexAppUpdateAutomation|string|download"
+  "rex.agents.names-sessions|bool|true"
+  "Workspace.tabStyle|string|vertical"
+  "Workspace.sidebarPosition|string|left"
+  "Workspace.appIcon|string|vibe"
+  "Workspace.appIconVisibility|string|menuBarOnly"
+  "Workspace.terminalFontName|string|MesloLGS NF"
+)
+
+# Writes each setting that is not as SETTINGS has it. With "report" it prints
+# a line for each one it writes. With "quiet" it prints nothing: at the
+# install every key is new, and none of the writes is a correction.
+keep_settings() {
+  local mode="$1" entry key type want shown found corrected=0
+  for entry in "${SETTINGS[@]}"; do
+    IFS='|' read -r key type want <<<"$entry"
+    shown="$want"
+    if [ "$type" = "bool" ]; then
+      if [ "$want" = "true" ]; then shown=1; else shown=0; fi
+    fi
+    # `defaults read` fails for a key that is not set.
+    if found="$(defaults read "$PREFS_DOMAIN" "$key" 2>/dev/null)"; then
+      if [ "$found" = "$shown" ]; then
+        continue
+      fi
+      found="was $found"
+    else
+      found="was not set"
+    fi
+    defaults write "$PREFS_DOMAIN" "$key" "-$type" "$want"
+    if [ "$mode" = "report" ]; then
+      echo ">> Rex setting $key $found: set to $shown."
+      corrected=$((corrected + 1))
+    fi
+  done
+  if [ "$corrected" -gt 0 ] && pgrep -x Rex >/dev/null; then
+    echo ">> Rex is running, and reads its settings when it starts. Quit and reopen it to see the change."
+  fi
+}
+
+# Every apply but the first: nothing is said unless a setting was corrected.
 if [ -d "$APP" ]; then
+  keep_settings report
   exit 0
 fi
 
@@ -168,16 +226,10 @@ if ! check_app "$STAGED"; then
 fi
 
 # The settings: see the top of this file. They are written before the app is
-# put in place, because an apply that finds Rex.app does nothing more. A write
-# that fails stops the script here, with no Rex.app, and the next apply does
-# all of it again.
-defaults write "$PREFS_DOMAIN" RexAppUpdateAutomation download
-defaults write "$PREFS_DOMAIN" rex.agents.names-sessions -bool true
-defaults write "$PREFS_DOMAIN" Workspace.tabStyle vertical
-defaults write "$PREFS_DOMAIN" Workspace.sidebarPosition left
-defaults write "$PREFS_DOMAIN" Workspace.appIcon vibe
-defaults write "$PREFS_DOMAIN" Workspace.appIconVisibility menuBarOnly
-defaults write "$PREFS_DOMAIN" Workspace.terminalFontName "MesloLGS NF"
+# put in place, so that they are there when it is first opened. A write that
+# fails stops the script here, with no Rex.app, and the next apply does all
+# of it again.
+keep_settings quiet
 
 mv "$STAGED" "$APP"
 

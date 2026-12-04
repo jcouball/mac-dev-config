@@ -597,14 +597,15 @@ else
   bad "rex does not run" "'$rex_link version' printed: ${rex_version:-nothing}"
 fi
 
-# Two of the app's settings, which script 10 writes when it installs Rex.
-# `defaults read` prints a boolean as 1 or 0, and fails for a key that is not
-# set, which reads here as the app's default.
+# The seven settings script 10 keeps: it writes them when it installs Rex,
+# and on every later apply writes again any that has changed. `defaults read`
+# prints a boolean as 1 or 0, and fails for a key that is not set, which
+# reads here as the app's default.
 rex_updates="$(defaults read com.superlogical.rex RexAppUpdateAutomation 2>/dev/null || true)"
 if [ "$rex_updates" = "download" ]; then
   ok "Rex offers its updates and does not install them unasked"
 else
-  bad "Rex's update setting is not 'download'" "found: ${rex_updates:-not set, so the app installs updates unasked}. In the app, turn off \"Install updates automatically\"."
+  bad "Rex's update setting is not 'download'" "found: ${rex_updates:-not set, so the app installs updates unasked}. Script 10 sets it: chezmoi apply, then reopen Rex."
 fi
 
 # The app rewrites its hook in ~/.claude/settings.json and its skill to match
@@ -615,8 +616,26 @@ rex_naming="$(defaults read com.superlogical.rex rex.agents.names-sessions 2>/de
 if [ "$rex_naming" = "1" ]; then
   ok "Rex's \"Let agents name sessions\" is on, as the hook and the skill in the repo have it"
 else
-  bad "Rex's \"Let agents name sessions\" is not on" "found: ${rex_naming:-not set}. If it is off, the app will rewrite ~/.claude/settings.json and the rex skill. Turn it on in Settings > Integrations > Agent Behavior."
+  bad "Rex's \"Let agents name sessions\" is not on" "found: ${rex_naming:-not set}. If it is off, the app will rewrite ~/.claude/settings.json and the rex skill. Script 10 sets it: chezmoi apply, then reopen Rex."
 fi
+
+# The other five are preferences: the layout, the icon and the font. Nothing
+# in the repo depends on the first four. The font has to be a Nerd Font for
+# the prompt's symbols to draw.
+while IFS='|' read -r rex_key rex_want; do
+  rex_found="$(defaults read com.superlogical.rex "$rex_key" 2>/dev/null || true)"
+  if [ "$rex_found" = "$rex_want" ]; then
+    ok "Rex's $rex_key is $rex_want"
+  else
+    bad "Rex's $rex_key is not $rex_want" "found: ${rex_found:-not set}. Script 10 sets it: chezmoi apply, then reopen Rex."
+  fi
+done <<'REX_SETTINGS'
+Workspace.tabStyle|vertical
+Workspace.sidebarPosition|left
+Workspace.appIcon|vibe
+Workspace.appIconVisibility|menuBarOnly
+Workspace.terminalFontName|MesloLGS NF
+REX_SETTINGS
 
 # --- Identity --------------------------------------------------------------
 
