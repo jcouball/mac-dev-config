@@ -21,6 +21,9 @@
 #               included, by having chezmoi read it
 #   brew        dot_Brewfile, by having Homebrew read it. That finds a line
 #               that is not Ruby, and not a package that does not exist.
+#   links       every *.md, with lychee, as .lychee.toml says: a link to a
+#               file in this repository, and a link to a heading. A link to
+#               a web address, another repository included, is not followed.
 #
 # It applies nothing, installs nothing, and changes nothing outside a folder
 # of its own under the temporary directory, which it removes. Rendering reads
@@ -35,10 +38,10 @@
 # says more.
 #
 # GitHub Actions runs this on every pull request
-# (.github/workflows/continuous_integration.yml). It needs five tools on the
-# PATH, git, chezmoi, shellcheck, zsh and brew, and stops if one is missing: a
-# step that is left out where its tool is not installed lets a local run pass
-# that the pull request's run then fails.
+# (.github/workflows/continuous_integration.yml). It needs six tools on the
+# PATH, git, chezmoi, shellcheck, zsh, brew and lychee, and stops if one is
+# missing: a step that is left out where its tool is not installed lets a
+# local run pass that the pull request's run then fails.
 #
 # Each file prints "ok" or "FAIL". The exit code is 1 if anything failed.
 #
@@ -78,7 +81,7 @@ fail() {
   fi
 }
 
-for tool in git chezmoi shellcheck zsh brew; do
+for tool in git chezmoi shellcheck zsh brew lychee; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "FAIL  $tool is not on the PATH."
     exit 1
@@ -280,6 +283,30 @@ if [ -f "$root/dot_Brewfile" ]; then
   else
     fail brew dot_Brewfile "$(printf '%s\n' "$said" | tail -12)"
   fi
+fi
+
+# --- links ----------------------------------------------------------------------
+# Each Markdown file is given to lychee by name, so what is read is what git
+# lists and nothing else in the folder. A link in a file is followed from that
+# file's own folder.
+markdown=0
+index=0
+while [ "$index" -lt "${#check_paths[@]}" ]; do
+  path="${check_paths[$index]}"
+  name="${check_names[$index]}"
+  index=$((index + 1))
+  case "$path" in *.md) ;; *) continue ;; esac
+  markdown=$((markdown + 1))
+  if said="$(lychee --config "$root/.lychee.toml" "$path" 2>&1)"; then
+    ok links "$name"
+  else
+    fail links "$name" "$(printf '%s\n' "$said" | grep -E '^\[ERROR\]|^Error|error:' | sed "s|file://$root/||")"
+  fi
+done
+# No Markdown file at all is a mistake in this script or in the checkout: the
+# README is one.
+if [ "$markdown" -eq 0 ]; then
+  fail links '*.md' 'git lists no Markdown file, so no link was checked.'
 fi
 
 echo

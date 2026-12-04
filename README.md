@@ -927,9 +927,10 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .chezmoi.toml.tmpl                 asks the machine's name once, at init
 .chezmoiignore                     keeps the ignored files out of the home directory
 .gitattributes                     * text=auto eol=lf
+.lychee.toml                       how the static check has lychee read links: offline, headings checked
 .githooks/pre-commit               stops a commit on main or stable
 .githooks/pre-push                 stops a push to stable of a commit that was not certified
-.github/static-check.sh            the static check: render, lint and validate, applying nothing
+.github/static-check.sh            the static check: render, lint, validate and check links, applying nothing
 .github/static-check.tests.sh      its tests: a mistake of each kind makes it fail
 .github/workflows/continuous_integration.yml   runs the check on every pull request
 
@@ -1778,6 +1779,7 @@ again on the result.
 | shellcheck | the same files | any finding, notes included |
 | validate | every `*.toml`, `*.json`, `*.yml` and `*.yaml`, the rendered ones included, by having chezmoi read it | a file that does not parse |
 | brew | `dot_Brewfile`, with `brew bundle list`, which installs nothing | a line Homebrew cannot read |
+| links | every `*.md`, with [lychee](https://lychee.cli.rs), as `.lychee.toml` says | a link to a file that is not in the repo, or to a heading its file does not have |
 
 Run it on a Mac before pushing, from the checkout being changed:
 
@@ -1785,9 +1787,10 @@ Run it on a Mac before pushing, from the checkout being changed:
 ./.github/static-check.sh
 ```
 
-It needs git, chezmoi, shellcheck, zsh and brew on the `PATH` and stops if one
-is missing, so that a local run and the pull request's run check the same
-things. `.Brewfile` has git, chezmoi and shellcheck, and zsh is macOS's own.
+It needs git, chezmoi, shellcheck, zsh, brew and lychee on the `PATH` and
+stops if one is missing, so that a local run and the pull request's run check
+the same things. `.Brewfile` has git, chezmoi, shellcheck and lychee, and zsh
+is macOS's own.
 Rendering reads the machine it runs on. A template may call a program, as
 `.chezmoi.toml.tmpl` calls `scutil` and script 06's calls `stat`. That is why
 the runner is a Mac.
@@ -1813,10 +1816,13 @@ it reaches `stable`, and a change that passes here needs it as before.
 - **Anything but a syntax error in a zsh file or a startup file.** Those get
   `zsh -n` or `bash -n` and no lint, because shellcheck does not read zsh, and
   a startup file has no first line to say which shell to lint it for.
+- **A broken link to another repo or to a web page.** The links step follows
+  no web address, so a heading renamed in ubuntu-dev-config can still break a
+  link from this README.
 
 **The pieces.** `.github/static-check.sh` is the check.
 `.github/workflows/continuous_integration.yml` gets the newest release of
-chezmoi and of shellcheck and runs it, on pull requests to `main` and by hand
+chezmoi, of shellcheck and of lychee and runs it, on pull requests to `main` and by hand
 (`gh workflow run "Continuous Integration" --ref <branch>`).
 `.github/static-check.tests.sh` shows that each kind of mistake above makes
 the check fail. chezmoi does not apply a directory in the source whose name
