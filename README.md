@@ -1403,6 +1403,19 @@ each with "Add Remote Host…" from the command palette: `ssh://cortex` or
 keeps a list of its own, which by the publisher's documentation does not
 reach the app.
 
+**Leave "Remote Control" off.** It is under Settings > General > Client Info.
+With it on, the app performs actions sent through any server it is connected
+to, and it is connected to the other three machines. Tried on 2026-12-05 with
+the switch on and Neuromancer's Rex server at 1.0.1: a process on rama sent
+`client.palette.toggle` to the app on Neuromancer through rama's own server,
+and the app accepted it.
+With the switch off the app refuses the same action. The actions the app
+offers include `pane.send_key` and `pane.paste`, which type into a pane, so
+with the switch on a machine that holds no key for this Mac could run
+commands on it. Those two were not tried. Nothing here needs the switch:
+`rex new`, `run`, `capture`, `cp` and `kill` work with it off. Script 10 does
+not keep this setting, because no preference key for it was found.
+
 The app keeps its state in `~/Library/Application Support/rex`. That and the
 rest of its preferences are not managed here, and nor is Rex's config file,
 `~/.config/rex/init.lua`.
