@@ -439,7 +439,7 @@ esac
 #
 # python3 is the probe because Homebrew links one, as a dependency of other
 # formulae, so it is the name that goes wrong when .zshrc leaves Homebrew ahead
-# of the shims. Run through `script` for the pty, as interactive_noise is below.
+# of the shims. Run through `script` for the pty, as the startup check below is.
 # shellcheck disable=SC2016  # $(command -v python3) is for the inner zsh to run, not this script.
 interactive_python3="$(script -q /dev/null zsh -lic 'printf "python3=%s\n" "$(command -v python3)"' </dev/null 2>&1 \
   | tr -d '\r' \
@@ -451,27 +451,36 @@ case "$interactive_python3" in
   *)  bad "python3 resolves to $interactive_python3 in an interactive login shell" "expected an asdf shim" ;;
 esac
 
-# An interactive shell must start without spraying errors -- the guards added to
-# .zshrc exist precisely so that a partly-provisioned machine stays usable.
+# An interactive shell must start cleanly: no output at all, and a zero exit.
+# The guards added to .zshrc exist precisely so that a partly-provisioned
+# machine stays usable. One line is not allowed through: a single "command not
+# found" from .zshrc is exactly one line, and is exactly what this check is
+# for. `script` hands back the shell's own exit status.
 #
 # Run through `script` to get a pty. Without one, zsh cannot enable job control
 # and powerlevel10k's gitstatus fails to start, producing six lines of alarming
 # output that say nothing about the machine. That is a defect in the test, not
 # in the shell, and filtering the messages by name would only paper over it.
-interactive_noise() {
-  script -q /dev/null zsh -ic 'exit' </dev/null 2>&1 \
-    | sed $'s/\x1b\\[[0-9;]*[a-zA-Z]//g' \
-    | tr -d '\r' \
-    | grep -v '^\^D' \
-    | grep -c . || true
-}
-
-shell_noise="$(interactive_noise)"
-if [ "${shell_noise:-1}" -le 1 ]; then
-  ok "interactive shell starts without errors"
+#
+# The pty echoes the end of input as ^D and two backspaces, at the start of
+# the first line. Those four characters are taken off and the rest of the line
+# is kept: what the shell prints first follows them on the same line, so
+# dropping every line that starts with ^D dropped the one line this check is
+# for.
+interactive_raw="$(script -q /dev/null zsh -ic 'exit' </dev/null 2>&1)"
+interactive_exit=$?
+interactive_text="$(printf '%s\n' "$interactive_raw" \
+  | sed $'s/\x1b\\[[0-9;?]*[a-zA-Z]//g' \
+  | tr -d '\r' \
+  | sed $'s/^\\^D\x08*//' \
+  | grep .)"
+if [ "$interactive_exit" -ne 0 ]; then
+  bad "interactive shell exits $interactive_exit" "$(head -3 <<<"$interactive_text" | tr '\n' ' ')"
+elif [ -n "$interactive_text" ]; then
+  bad "interactive shell prints $(grep -c . <<<"$interactive_text") line(s) at startup" \
+      "$(head -3 <<<"$interactive_text" | tr '\n' ' ')"
 else
-  bad "interactive shell prints $shell_noise line(s) of unexpected output" \
-      "$(script -q /dev/null zsh -ic 'exit' </dev/null 2>&1 | sed $'s/\x1b\\[[0-9;]*[a-zA-Z]//g' | tr -d '\r' | grep -v '^\^D' | head -3 | tr '\n' ' ')"
+  ok "interactive shell starts without errors"
 fi
 
 # --- Java ------------------------------------------------------------------
@@ -836,17 +845,19 @@ printf '  %s passed, %s failed, %s warnings, %s excluded\n' \
   "$([ "$WARNED" -gt 0 ] && amber "$WARNED" || echo 0)" \
   "$(dim "$EXCLUDED")"
 
-# The sentinel below is the last thing this script does, and certify.sh requires
-# it. A verification that dies partway through must never be mistaken for one
-# that passed -- exactly the "reported success, did nothing" failure that this
-# whole exercise exists to catch.
+if [ "$FAIL" -gt 0 ]; then
+  printf '%s\n' "$(red 'Verification failed.')"
+else
+  printf '%s\n' "$(green 'All checks passed.')"
+fi
+
+# The line below is the last thing this script prints, and certify.sh requires
+# it to be the last line of the log, with a failed count of 0. A verification
+# that dies partway through must never be mistaken for one that passed --
+# exactly the "reported success, did nothing" failure that this whole exercise
+# exists to catch.
 printf 'VERIFY-COMPLETE %s passed %s failed %s warnings %s excluded\n' \
   "$PASS" "$FAIL" "$WARNED" "$EXCLUDED"
 
-if [ "$FAIL" -gt 0 ]; then
-  printf '%s\n' "$(red 'Verification failed.')"
-  exit 1
-fi
-
-printf '%s\n' "$(green 'All checks passed.')"
+[ "$FAIL" -eq 0 ] || exit 1
 exit 0

@@ -12,8 +12,13 @@
 # Usage:
 #   ./certification/certify.sh                  # full run of main, from a fresh clone
 #   ./certification/certify.sh --branch <name>  # full run of a pushed branch, before it merges
-#   ./certification/certify.sh --verify-only    # re-run checks on the live cert VM
-#   ./certification/certify.sh --keep           # do not delete a previous cert VM
+#   ./certification/certify.sh --verify-only    # re-run the checks on the cert VM the last
+#                                               # run left; reports the checks, never certifies
+#   ./certification/certify.sh --no-replace     # stop if a cert VM exists; do not delete it
+#
+# A named branch is strict, main included: the run stops unless this checkout
+# is at the commit the branch has on GitHub. With no option the run builds main
+# and only warns.
 #
 # A CERTIFIED run is recorded afterwards with ./certification/record.sh.
 #
@@ -65,25 +70,32 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR="${LOG_DIR:-$SCRIPT_DIR/logs}"
 
 VERIFY_ONLY=0
-KEEP_OLD=0
+NO_REPLACE=0
 BRANCH=""
 BRANCH_GIVEN=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --verify-only) VERIFY_ONLY=1 ;;
-    --keep) KEEP_OLD=1 ;;
+    --no-replace) NO_REPLACE=1 ;;
     --branch)
       [ $# -ge 2 ] || { echo "--branch needs a branch name" >&2; exit 64; }
       BRANCH="$2"
       BRANCH_GIVEN=1
       shift
       ;;
-    --help|-h) sed -n '2,48p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
+    --help|-h) sed -n '2,53p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 64 ;;
   esac
   shift
 done
+
+# --verify-only builds nothing, so an option about what is built, or about the
+# VM being replaced, has no meaning beside it.
+if [ "$VERIFY_ONLY" -eq 1 ] && { [ "$BRANCH_GIVEN" -eq 1 ] || [ "$NO_REPLACE" -eq 1 ]; }; then
+  echo "--branch and --no-replace are for a full run. They mean nothing with --verify-only." >&2
+  exit 64
+fi
 
 # The branch name is pasted into a command that runs in the guest, so only the
 # characters a branch name can have are let in. The class is written out
@@ -104,6 +116,9 @@ if [ "$BRANCH_GIVEN" -eq 1 ] && ! valid_branch_name "$BRANCH"; then
 fi
 
 # --branch main is a run of main: same clone command, same log file names.
+# What it changes is the checkout check below, which a named branch makes
+# strict. STRICT remembers that the branch was named.
+STRICT="$BRANCH_GIVEN"
 [ "$BRANCH" = "main" ] && BRANCH=""
 TARGET_BRANCH="${BRANCH:-main}"
 # A slash is the only character the pattern allows that a file name cannot hold.
@@ -154,9 +169,10 @@ command -v tart >/dev/null 2>&1 \
 #
 # The guest clones $REPO from GitHub, and verify.sh is copied in from this
 # checkout. If the two are at different revisions, one revision's files are
-# tested against another revision's checks. A branch run stops on that. A run
-# of main only warns, because the run of main that certifies a change to this
-# script is made from that change's branch, before it merges.
+# tested against another revision's checks. A run of a named branch stops on
+# that, main included. A run with no option builds main and only warns, because
+# the run of main that certifies a change to this script is made from that
+# change's branch, before it merges.
 #
 # The URL is built from $REPO rather than taken from `origin`, because $REPO is
 # what the guest clones. The ref is spelled out in full because a bare name
@@ -186,35 +202,48 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
   LOCAL_HEAD="$(git -C "$REPO_ROOT" rev-parse HEAD)"
   VERIFY_CHANGES="$(git -C "$REPO_ROOT" status --porcelain -- certification/verify.sh)"
 
-  if [ -n "$BRANCH" ]; then
+  if [ "$STRICT" -eq 1 ]; then
+    # What to do about it. main takes changes only through a pull request, so
+    # for main the advice is never to push: a change is certified from its own
+    # branch.
+    if [ -n "$BRANCH" ]; then
+      HEAD_ADVICE="Check out '$BRANCH' and push or pull until they match."
+      CHANGES_ADVICE="Commit and push it, or discard the changes."
+    else
+      HEAD_ADVICE="Check out main and pull, or certify the change from its own branch: --branch <branch>"
+      CHANGES_ADVICE="Discard the changes, or commit them to a branch, push it, and certify that: --branch <branch>"
+    fi
     [ "$LOCAL_HEAD" = "$EXPECTED_COMMIT" ] \
-      || die "This checkout is at $LOCAL_HEAD, but '$BRANCH' on GitHub is at $EXPECTED_COMMIT.
+      || die "This checkout is at $LOCAL_HEAD, but '$TARGET_BRANCH' on GitHub is at $EXPECTED_COMMIT.
      verify.sh comes from this checkout, so the two have to be the same commit.
-     Check out '$BRANCH' and push or pull until they match."
+     $HEAD_ADVICE"
     [ -z "$VERIFY_CHANGES" ] \
       || die "certification/verify.sh has uncommitted changes.
-     The VM would build '$BRANCH' as pushed and be checked by a verify.sh that
-     is in no commit. Commit and push it, or discard the changes."
+     The VM would build '$TARGET_BRANCH' as pushed and be checked by a verify.sh
+     that is in no commit. $CHANGES_ADVICE"
 
-    # Whether the branch contains main's tip says how likely this run is to
-    # count for the merged commit. When it does, and nothing else lands first,
-    # the tree a rebase merge puts on main is the tree built here. When it does
-    # not, the trees will usually differ, but they can still be equal, so this
-    # is a report and not a ruling: the tree comparison after the merge
-    # decides. Fetching by URL writes FETCH_HEAD and nothing else, so no local
-    # ref moves.
-    MAIN_COMMIT="$(remote_commit main)"
-    if [ -n "$MAIN_COMMIT" ] \
-        && git -C "$REPO_ROOT" fetch --quiet "$REPO_URL" refs/heads/main 2>/dev/null; then
-      if git -C "$REPO_ROOT" merge-base --is-ancestor "$MAIN_COMMIT" "$EXPECTED_COMMIT" 2>/dev/null; then
-        MAIN_NOTE="'$BRANCH' contains main's tip ($MAIN_COMMIT). If nothing else lands on main before the merge, the tree on main will be the tree built here."
+    if [ -n "$BRANCH" ]; then
+      # For a branch other than main. Whether the branch contains main's tip
+      # says how likely this run is to count for the merged commit. When it
+      # does, and nothing else lands first,
+      # the tree a rebase merge puts on main is the tree built here. When it does
+      # not, the trees will usually differ, but they can still be equal, so this
+      # is a report and not a ruling: the tree comparison after the merge
+      # decides. Fetching by URL writes FETCH_HEAD and nothing else, so no local
+      # ref moves.
+      MAIN_COMMIT="$(remote_commit main)"
+      if [ -n "$MAIN_COMMIT" ] \
+          && git -C "$REPO_ROOT" fetch --quiet "$REPO_URL" refs/heads/main 2>/dev/null; then
+        if git -C "$REPO_ROOT" merge-base --is-ancestor "$MAIN_COMMIT" "$EXPECTED_COMMIT" 2>/dev/null; then
+          MAIN_NOTE="'$BRANCH' contains main's tip ($MAIN_COMMIT). If nothing else lands on main before the merge, the tree on main will be the tree built here."
+        else
+          MAIN_NOTE="'$BRANCH' does NOT contain main's tip ($MAIN_COMMIT). The tree on main after the merge will probably differ from the tree built here. The tree comparison after the merge decides whether this run counts."
+        fi
       else
-        MAIN_NOTE="'$BRANCH' does NOT contain main's tip ($MAIN_COMMIT). The tree on main after the merge will probably differ from the tree built here. The tree comparison after the merge decides whether this run counts."
+        MAIN_NOTE="Could not tell whether '$BRANCH' contains main's tip: main could not be fetched from $REPO_URL."
       fi
-    else
-      MAIN_NOTE="Could not tell whether '$BRANCH' contains main's tip: main could not be fetched from $REPO_URL."
+      echo "   $MAIN_NOTE" >&2
     fi
-    echo "   $MAIN_NOTE" >&2
   else
     [ "$LOCAL_HEAD" = "$EXPECTED_COMMIT" ] \
       || warn "This checkout is at $LOCAL_HEAD, but main on GitHub is at $EXPECTED_COMMIT.
@@ -276,8 +305,9 @@ guest() {
 
 if [ "$VERIFY_ONLY" -eq 0 ]; then
   if vm_exists "$CERT_VM"; then
-    if [ "$KEEP_OLD" -eq 1 ]; then
-      die "Cert VM '$CERT_VM' already exists and --keep was given."
+    if [ "$NO_REPLACE" -eq 1 ]; then
+      die "Cert VM '$CERT_VM' exists and --no-replace was given. Nothing was changed.
+     To let a run replace it: tart stop $CERT_VM; tart delete $CERT_VM"
     fi
     log "Removing the previous cert VM..."
     tart stop "$CERT_VM" 2>/dev/null || true
@@ -392,7 +422,7 @@ chezmoi init --apply '"$BRANCH_OPTION"'--promptString "Computer name='"$CERT_VM"
   GUEST_OS="$(guest 'sw_vers -productVersion' 2>/dev/null || true)"
   GUEST_SIZE="$(tart get "$CERT_VM" 2>/dev/null \
     | awk 'NR == 2 { printf "%s CPU / %d GB / %s GB", $2, $3 / 1024, $4 }' || true)"
-  note "Guest:  macOS ${GUEST_OS:-unknown}, ${GUEST_SIZE:-size unknown}, user $CERT_USER"
+  note "Machine: VM, macOS ${GUEST_OS:-unknown}, ${GUEST_SIZE:-size unknown}, user $CERT_USER"
 fi
 
 # --- Verify ----------------------------------------------------------------
@@ -421,12 +451,22 @@ guest "SKIP_MAS=1 bash /tmp/verify.sh" 2>&1 | tee "$VERIFY_LOG"
 VERIFY_STATUS=${PIPESTATUS[0]}
 set -e
 
-# Never trust a zero exit on its own. verify.sh prints a sentinel as its final
-# act, so a run that died partway through cannot be mistaken for a clean one --
-# which is the entire lesson of the defect this harness exists to catch, and
-# which this harness itself fell for.
-if ! grep -q '^VERIFY-COMPLETE' "$VERIFY_LOG"; then
+# Never trust a zero exit on its own. verify.sh prints its completion record as
+# the last thing it does, so the last line of the log has to be that record,
+# and the record has to say that nothing failed. A run that died partway has no
+# record. A run cut off after the record but before its exit status was set has
+# a record that says what failed. Neither may pass -- which is the entire
+# lesson of the defect this harness exists to catch, and which this harness
+# itself fell for.
+COMPLETE_LINE="$(tail -n 1 "$VERIFY_LOG")"
+COMPLETE_ANY='^VERIFY-COMPLETE [0-9]+ passed [0-9]+ failed [0-9]+ warnings [0-9]+ excluded$'
+COMPLETE_CLEAN='^VERIFY-COMPLETE [0-9]+ passed 0 failed [0-9]+ warnings [0-9]+ excluded$'
+if ! [[ "$COMPLETE_LINE" =~ $COMPLETE_ANY ]]; then
   warn "verify.sh did not run to completion -- its result cannot be trusted."
+  VERIFY_STATUS=1
+elif ! [[ "$COMPLETE_LINE" =~ $COMPLETE_CLEAN ]]; then
+  [ "$VERIFY_STATUS" -ne 0 ] \
+    || warn "verify.sh exited 0, but its last line reports failures: $COMPLETE_LINE"
   VERIFY_STATUS=1
 fi
 
@@ -436,8 +476,23 @@ if [ -n "$COMMIT_PROBLEM" ]; then
   VERIFY_STATUS=1
 fi
 
+# One status for every way of not passing. What is in VERIFY_STATUS until here
+# is whatever the command that ran verify.sh exited with, and ssh exits 255
+# when the connection drops, after the completion record as well as before it.
+[ "$VERIFY_STATUS" -eq 0 ] || VERIFY_STATUS=1
+
 echo
-if [ "$VERIFY_STATUS" -eq 0 ]; then
+if [ "$VERIFY_ONLY" -eq 1 ]; then
+  # Never a certification. This run did not rebuild the VM, did not ask GitHub
+  # for a commit and did not read the one the VM holds, so it cannot say what
+  # passed the checks. A VM whose full run failed on its commit must not come
+  # back CERTIFIED by being checked again.
+  if [ "$VERIFY_STATUS" -eq 0 ]; then
+    printf '\033[32m✅ CHECKS PASSED\033[0m -- NOT A CERTIFICATION: the VM was not rebuilt in this run.\n'
+  else
+    printf '\033[31m❌ CHECKS FAILED\033[0m -- see %s\n' "$VERIFY_LOG"
+  fi
+elif [ "$VERIFY_STATUS" -eq 0 ]; then
   printf '\033[32m✅ CERTIFIED\033[0m -- %s rebuilt from nothing and passed every check.\n' "$CERT_VM"
 else
   printf '\033[31m❌ NOT CERTIFIED\033[0m -- see %s\n' "$VERIFY_LOG"
@@ -447,7 +502,7 @@ fi
 # The verdict and the name of the verify log, written to the end of the
 # bootstrap log. record.sh reads them there: it tags a run only when this line
 # says CERTIFIED, so it never has to work the verdict out again from the parts.
-# A --verify-only run has no bootstrap log and is not something to record.
+# A --verify-only run has no bootstrap log and is never a certification.
 if [ "$VERIFY_ONLY" -eq 0 ]; then
   {
     printf 'Verify log: %s\n' "$(basename "$VERIFY_LOG")"
@@ -472,7 +527,7 @@ cat <<EOF
 The VM is left running so you can inspect it:
 
   ssh -i $CERT_SSH_KEY $CERT_USER@$IP
-  ./certification/certify.sh --verify-only${BRANCH:+ --branch $BRANCH}   # re-check without rebuilding
+  ./certification/certify.sh --verify-only   # re-check without rebuilding
   tart stop $CERT_VM && tart delete $CERT_VM # when you are done
 
 Write down any defect this found in the Certification section of the README. A

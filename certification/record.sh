@@ -179,7 +179,7 @@ VERDICT="$(built 'Verdict:')"
 BUILT_BRANCH="$(built 'Branch:')"
 BUILT_COMMIT="$(built 'Commit:')"
 BUILT_TREE="$(built 'Tree:')"
-GUEST="$(built 'Guest:')"
+MACHINE="$(built 'Machine:')"
 VERIFY_LOG_NAME="$(built 'Verify log:')"
 
 [ -n "$VERDICT" ] \
@@ -190,7 +190,9 @@ VERIFY_LOG_NAME="$(built 'Verify log:')"
 [[ "$BUILT_COMMIT" =~ $SHA_PATTERN ]] && [[ "$BUILT_TREE" =~ $SHA_PATTERN ]] \
   || die "$(basename "$BOOTSTRAP_LOG") does not name the commit and the tree the VM built."
 [ -n "$BUILT_BRANCH" ] || die "$(basename "$BOOTSTRAP_LOG") does not name the branch the VM built."
-[ -n "$GUEST" ] || die "$(basename "$BOOTSTRAP_LOG") does not describe the guest."
+[ -n "$MACHINE" ] \
+  || die "$(basename "$BOOTSTRAP_LOG") does not describe the clean machine.
+   The run was made by a certify.sh from before it wrote a Machine line. Certify again."
 
 # The verify log is named in the bootstrap log, and is looked for beside it.
 case "$VERIFY_LOG_NAME" in
@@ -421,10 +423,10 @@ MESSAGE_FILE="$WORK_DIR/message"
 cat >"$MESSAGE_FILE" <<EOF
 Certified $SHORT on $TODAY
 
-VM result:            $(counts_sentence "$VM_COUNTS")
+Clean-machine result: $(counts_sentence "$VM_COUNTS")
 Real-hardware result: $(counts_sentence "$HOST_COUNTS")
 
-Guest:        $GUEST
+Machine:      $MACHINE
 Host:         $HOST_NAME, macOS $HOST_OS
 Built from:   $BUILT_FROM
 Tree:         $TREE
