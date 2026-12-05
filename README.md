@@ -7,7 +7,7 @@ Companion to [jcouball/windows-dev-config](https://github.com/jcouball/windows-d
 (Windows 11) and [jcouball/ubuntu-dev-config](https://github.com/jcouball/ubuntu-dev-config)
 (Ubuntu). This repo is scoped to one operating system deliberately, so no file
 is templated by operating system. The cost is that `.gitconfig`,
-`.tool-versions` and `topgrade.toml` now exist in more than one repo and will
+`topgrade.toml` and `~/.claude/CLAUDE.md` exist in more than one repo and will
 drift. The benefit is that nothing here needs a conditional.
 
 The three are worked on together in
@@ -22,7 +22,7 @@ they are cloned into. Issues that span more than one of them are filed there.
 | Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10 and on trial, as [Rex](#rex) says) |
 | Package manager | Homebrew: 84 formulae, 40 casks, 49 VS Code extensions, 14 App Store apps |
 | Runtimes | asdf, 5 tools |
-| Rebuild | certified 2026-11-21 on a clean VM, except the App Store layer |
+| Rebuild | certified on a clean VM, except the App Store layer; each run is a `certified/` tag |
 
 ---
 
@@ -134,8 +134,8 @@ Afterwards, do by hand the parts a script cannot do:
    Warp keeps it on the device, so a rebuilt machine starts with Warp's default
    font. Set Terminal font to `MesloLGS NF` under Settings > Appearance > Text.
    See [Deliberately not managed](#deliberately-not-managed).
-2. **Sign in to 1Password** and enable its CLI integration, if you use the
-   `op`-templated files. See [Secrets](#secrets).
+2. **Sign in to 1Password.** The SSH keys in step 4 come from it. See
+   [Secrets](#secrets).
 3. **Sign in to Telegram** by scanning its QR code from the phone app.
 4. **Copy in the SSH keys this Mac logs in with.** The rebuilt Mac accepts
    logins at once, because its public key is in this repo. To log in to the
@@ -680,7 +680,7 @@ that has not changed.
 
 Certification is two halves, and a tag records both. `certify.sh` proves
 the procedure against a machine with nothing on it. `verify.sh` run here,
-without `SKIP_MAS`, proves the three entries a VM structurally cannot reach,
+without `SKIP_MAS`, proves what a VM structurally cannot reach,
 so nothing is excluded on that side, and nothing is taken on trust.
 
 `certification/record.sh` makes the tag, and makes it only when both halves
@@ -707,8 +707,9 @@ half. The three newest also give cortex's result. The count of checks
 changes from tag to tag as `verify.sh` gains or drops checks; that is
 expected, and is why a tightened check triggers re-certification.
 
-The two exclusions are the things an Apple Silicon VM structurally cannot
-do: the 14 App Store apps and `zoom`. (`postgresql@17`'s service was a third
+The exclusions are the things an Apple Silicon VM structurally cannot
+do: the 14 App Store apps, `zoom`, and signing in to Tailscale, which needs a
+person and a browser. (`postgresql@17`'s service was another
 until the formula was removed from `.Brewfile`.) They are
 reported as `SKIP`, never `WARN`, because a warning you are expected to ignore
 on every run teaches you to ignore warnings. This README makes the same
@@ -768,7 +769,7 @@ on.
 | **FileVault** | **No** | It is unnecessary, and it breaks the harness. FileVault requires pre-boot authentication, and `certify.sh` boots the clone with `--no-graphics` and waits for SSH. An encrypted guest sits at an unlock screen nobody can type into, never brings up the network, and times out every run. On a real Mac, turn it on. |
 | **Location Services** | No | Nothing in the Brewfile or the scripts uses it. Declining means macOS asks for a time zone by hand. **Set it correctly.** Every step of the bootstrap is an HTTPS download, and a badly wrong clock fails TLS validation with certificate errors rather than anything that says "your clock is wrong". `sudo sntp -sS time.apple.com` fixes it after the fact. |
 | **Apple ID** | No | The App Store cannot be signed into in a VM at all, and iCloud has nothing to sync here. |
-| **Automatic updates** | No | The base image must be a fixed macOS version. If it updates itself, a failing run might be failing because macOS moved rather than because the repo did, and the clean image you revert to is no longer the one you certified against. Clones inherit the setting too, so a run could pull a multi-gigabyte OS update while competing for the same disk and bandwidth as 121 packages. On the real Mac, topgrade's `system` step does this deliberately instead. |
+| **Automatic updates** | No | The base image must be a fixed macOS version. If it updates itself, a failing run might be failing because macOS moved rather than because the repo did, and the clean image you revert to is no longer the one you certified against. Clones inherit the setting too, so a run could pull a multi-gigabyte OS update while competing for the same disk and bandwidth as every package in `.Brewfile`. On the real Mac, topgrade's `system` step does this deliberately instead. |
 | **Siri, analytics, Screen Time, Apple Pay, Find My** | No | Background services that add noise and state, and buy nothing. |
 
 Everything after that is one command, because typing into a VM window is
@@ -929,6 +930,7 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .chezmoi.toml.tmpl                 asks the machine's name once, at init
 .chezmoiignore                     keeps the ignored files out of the home directory
 .gitattributes                     * text=auto eol=lf
+.gitignore                         .DS_Store
 .lychee.toml                       how the static check has lychee read links: offline, headings checked
 .markdownlint.yml                  the rules the static check has markdownlint apply
 .githooks/pre-commit               stops a commit on main or stable
@@ -956,6 +958,8 @@ private_dot_ssh/private_authorized_keys.tmpl   the public key that opens this Ma
 dot_config/topgrade.toml           update policy
 dot_homebrew/brew.env              HOMEBREW_NO_ANALYTICS
 dot_pip/pip.conf
+dot_pip/pip.conf.external          a second copy of pip.conf
+dot_config/The Clock(Neuromancer) backup.tclk   a settings backup from The Clock on Neuromancer
 dot_local/bin/executable_clear-warp-quarantine   clears Homebrew's quarantine flag from Warp
 dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tailscale entry this Mac does not run
 dot_local/bin/symlink_rex          ~/.local/bin/rex, a link to the rex inside Rex.app
@@ -979,7 +983,9 @@ dot_claude/skills/rex/SKILL.md     Claude Code: the Rex skill, which asks the in
   run_after_99_brew_bundle_check.sh                                fails the apply if a .Brewfile entry is missing
 
 certification/
+  .gitignore                       keeps logs/ and the copied public key out of git
   certify.sh                       host side: clone a VM, rebuild it, verify it
+  prepare-base-vm.sh               guest side, once: ssh access and passwordless sudo for the base image
   verify.sh                        guest side: assert outcomes, not exit codes
   record.sh                        host side: tag the certified commit with the result
   logs/                            transcripts (gitignored)
@@ -1692,8 +1698,8 @@ it as a failure while it is off.
 
 ## Recreating this repo from scratch
 
-This is needed only to recreate the repo. A rebuild of the machine is the one
-command at the top.
+This is needed only to recreate the repo. A rebuild of the machine is the three
+commands at the top.
 
 1. **Install Homebrew and chezmoi.**
    `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`,
@@ -1866,7 +1872,7 @@ recovery path you would only exercise under pressure.
 
 | Defect | Why the live machine masked it |
 | --- | --- |
-| **Parallel `brew bundle` installs raced each other**, failing with `ENOTEMPTY: directory not empty`, because an extension pack and its own members were unpacking into the same directory at once | one machine, installed once, over years; a rebuild does all 121 at speed and in parallel |
+| **Parallel `brew bundle` installs raced each other**, failing with `ENOTEMPTY: directory not empty`, because an extension pack and its own members were unpacking into the same directory at once | one machine, installed once, over years; a rebuild does every package at speed and in parallel |
 | **One failing cask aborted the entire rebuild.** Zoom's installer fails inside a VM; `brew bundle` exited non-zero, script 02 died under `set -e`, chezmoi stopped the apply, and scripts 03, 04 and 05 never ran, which left a machine with every application and no runtimes at all | on a real Mac every package installs, so the abort path was never taken |
 | `pgrep oahd` reported a working Rosetta as "not installed" | the daemon runs only while something is being translated, and the live Mac is always translating something |
 | **The asdf scripts ran before `~/.tool-versions` existed, installed nothing, and exited zero** | `run_once_` had already fired once, years ago, on a machine where the file happened to exist, so it could never run again, and never fail again |
@@ -1956,14 +1962,14 @@ A certified run proves the procedure works. It does not promise the next
 rebuild produces the same machine, for the reasons below.
 
 **Almost nothing is version-pinned.** One entry in `.Brewfile` carries a version
-in the formula name, `openssl@3`, and that is all. The other 119 install
+in the formula name, `openssl@3`, and that is all. The others install
 whatever is current on the day. Only `.tool-versions` pins exactly, which is the
 point, because versions matter for the runtimes a project builds against, and
 not for `ripgrep`. A rebuild next month gives a working machine
 with different bytes, and that is the intended trade.
 
-**Parallel installs race, and which ones race is luck.** Two certified runs,
-five first-pass failures each, and almost entirely different sets:
+**Parallel installs race, and which ones race is luck.** The first certified
+runs each had first-pass failures, and almost entirely different sets:
 
 | Run | Failed the parallel pass |
 | --- | --- |
@@ -1971,17 +1977,18 @@ five first-pass failures each, and almost entirely different sets:
 | `6ed8da6` | `postgresql@17`, `shellcheck`, `@github/copilot`, `ms-vscode-remote.remote-containers`, `ms-vscode.extension-test-runner` |
 | `0b6a6b3` | `postgresql@17`, `@github/copilot`, `ms-vscode.remote-server` |
 
-Both times every entry except `postgresql@17` installed cleanly on the serial
-retry. `postgresql@17` is the structural VM limitation, not a race. The retry
-turns a random failure into a random slowdown; it does not make the first pass
+In the first two runs every entry except `postgresql@17` installed cleanly on
+the serial retry; what the third run's retry did was not recorded.
+`postgresql@17` is the structural VM limitation, not a race. The retry turns a
+random failure into a random slowdown; it does not make the first pass
 deterministic, and two collisions on the same entry in a row remain possible.
 
-`shellcheck` appears in both. It is a plain formula with no extension pack
+`shellcheck` appears in the first two. It is a plain formula with no extension pack
 involved, which is the clearest evidence that packs are not the cause and
 removing them would not have helped.
 
-**The network is a dependency.** Homebrew's installer, the git clone, 121
-downloads and the asdf plugin clones all have to succeed. Only `brew bundle`
+**The network is a dependency.** Homebrew's installer, the git clone, every
+package download and the asdf plugin clones all have to succeed. Only `brew bundle`
 retries. asdf plugins are cloned at HEAD, so plugin code itself changes between
 runs.
 
@@ -2009,8 +2016,8 @@ iCloud sign-in do work, provided host and guest both run macOS 15 or later.
 
 So the 14 `mas` entries in `.Brewfile` are excluded from certification, via
 `HOMEBREW_BUNDLE_MAS_SKIP`, whose ids `verify.sh` derives from `.Brewfile`
-itself so there is no second list to drift. `verify.sh` reports them as a
-warning rather than silently passing over them. **They must be checked on real
+itself so there is no second list to drift. `verify.sh` reports them as
+`SKIP` rather than silently passing over them. **They must be checked on real
 hardware.**
 
 One more entry turned out to be structurally impossible in a VM, and is
@@ -2098,8 +2105,8 @@ op signin
 chezmoi init --apply --branch stable jcouball/mac-dev-config
 ```
 
-Weigh that against keeping secret-bearing files out entirely, which keeps
-the bootstrap at one command.
+Weigh that against keeping secret-bearing files out entirely, which leaves
+the bootstrap as it is.
 
 ### If something leaks
 
