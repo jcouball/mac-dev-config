@@ -607,9 +607,26 @@ That holds when the branch contained `main`'s tip and nothing else landed in
 between; the run says whether the branch contains `main`'s tip. `record.sh`
 makes the comparison, and it is what decides.
 
+`--branch main` is held to the same three. A run with no option also builds
+`main`, and only warns when the checkout is at another commit or `verify.sh`
+has uncommitted changes. When `--branch main` stops, nothing is pushed to
+`main` to make it pass: check out `main` and pull, or certify the change from
+its own branch.
+
 **To check a change to `verify.sh` alone**, `./certification/certify.sh --verify-only`
 runs the new checks against the VM the last run left. It takes about a minute.
-It cannot be recorded, because it rebuilds nothing.
+Its verdict is `CHECKS PASSED -- NOT A CERTIFICATION` or `CHECKS FAILED`, never
+`CERTIFIED`. It cannot be recorded, because it rebuilds nothing.
+
+**To keep the VM a run left**, add `--no-replace`. A full run deletes the VM
+of the run before it. With `--no-replace` the run stops when that VM exists and
+changes nothing. Delete the VM by hand when it is no longer wanted:
+`tart stop neuromancer-cert; tart delete neuromancer-cert`.
+
+The three config repos' certification scripts take the same options, print the
+same check lines and verdicts, and make the same tag.
+[The certification script interface](https://github.com/jcouball/dev-config/blob/main/certification-interface.md)
+says what they share.
 
 #### Record a run and move stable
 
@@ -672,14 +689,18 @@ git tag -n99 -l 'certified/*'                             # all of them, with re
 ```text
 Certified 0248e29 on 2026-11-23
 
-VM result:            51 passed, 0 failed, 0 warnings, 2 excluded
+Clean-machine result: 51 passed, 0 failed, 0 warnings, 2 excluded
 Real-hardware result: 51 passed, 0 failed, 0 warnings, 0 excluded
 
-Guest:        macOS 27.0.1, 6 CPU / 8 GB / 100 GB, user certuser
+Machine:      VM, macOS 27.0.1, 6 CPU / 8 GB / 100 GB, user certuser
 Host:         Neuromancer, macOS 27.2.1
 Built from:   branch fix/homebrew-path-in-ssh-commands at 2b947d7
 Tree:         1eb83e81fa018a022927a871678fbc6dac43537e
 ```
+
+Tags made before 2026-12-05 say `VM result:` and `Guest:` on the two lines
+that now say `Clean-machine result:` and `Machine:`, the words the other two
+config repos' tags use.
 
 What changed between two certifications is in the commits between their tags:
 `git log <older tag>..<newer tag>`. A tag has one more line, `Triggered by:`,
