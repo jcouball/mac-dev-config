@@ -143,7 +143,10 @@ Afterwards, do by hand the parts a script cannot do:
    [Set up a client](#set-up-a-client).
 5. **Sign in to Tailscale.** The rebuild installs it, and the Mac is not on
    the tailnet until someone signs in. See [Tailscale](#tailscale).
-6. **Grant the terminal that runs `topgrade` App Management or Full Disk
+6. **Sign in to VS Code with GitHub and turn on Settings Sync.** It brings
+   back the settings, which this repo does not manage. The rebuild has already
+   installed the extensions from `.Brewfile`.
+7. **Grant the terminal that runs `topgrade` App Management or Full Disk
    Access.** A rebuild restores neither. Both are grants made by hand in
    System Settings, for Warp as much as for Rex. The steps for Rex are in
    [Full Disk Access in a Rex terminal](#full-disk-access-in-a-rex-terminal).
@@ -305,15 +308,21 @@ chezmoi re-add ~/.Brewfile
 ```
 
 Homebrew's Brewfile records VS Code extensions as `vscode` lines, so they are
-part of the same snapshot as everything else. **Do not also enable Settings
-Sync for extensions.** Two managers would then write one list, with nothing to
-settle a disagreement between them.
+part of the same snapshot as everything else and a rebuild installs them.
+Settings Sync is on as well and carries extensions, so one installed on another
+machine appears here before the Brewfile has its line. Add the line anyway:
+`verify.sh` warns about an installed extension the Brewfile does not list.
+
+To remove an extension, uninstall it and delete its line in the same sitting.
+If the line stays, the next `brew bundle` installs the extension again and
+Settings Sync carries it back to the other machines.
 
 #### An extension appeared that you did not declare
 
 `verify.sh` warns when something is installed that `.Brewfile` does not list.
-Usually it means an extension pack gained a member upstream, or an extension
-pulled in a dependency. Decide which you want, then make the repo agree:
+Usually it means an extension pack gained a member upstream, an extension
+pulled in a dependency, or Settings Sync brought one that was installed on
+another machine. Decide which you want, then make the repo agree:
 
 ```bash
 # adopt it
@@ -1767,13 +1776,23 @@ is installed, but leaving it unlinked keeps it off `PATH` where it would shadow
 the asdf-managed version. **If `brew bundle check` ever reports "node needs to
 be unlinked", that shadowing has come back.** `brew unlink node` fixes it.
 
-### VS Code extensions belong to the Brewfile, not Settings Sync
+### VS Code extensions are in the Brewfile and in Settings Sync
 
 Homebrew's Brewfile records extensions as `vscode` lines, so they are part of
-the same snapshot as everything else and a rebuild reproduces them. Settings Sync
-would do the same job from a different source, and running both produces
-conflicts with nothing to settle them. Sync is fine for settings. This is about
-the extension list.
+the same snapshot as everything else and a rebuild reproduces them before
+anyone signs in to VS Code. Settings Sync is on as well, on all four machines,
+and it carries extensions along with the settings. Read on 2026-12-05, each
+machine had the same 49 extensions, the ones the Brewfile lists.
+
+The two can disagree, and the Brewfile is where a disagreement is settled.
+Settings Sync spreads an install to the other machines before the Brewfile has
+its line, and `verify.sh` warns about that. An extension uninstalled while its
+line is still in the Brewfile is installed again by the next `brew bundle`.
+[Install a VS Code extension](#install-a-vs-code-extension) has the steps for
+both.
+
+Turning extension sync off and dropping the `vscode` lines were the other
+choices. Neither was taken, because running both had produced no drift.
 
 ### `mas` for App Store apps, accepting that it cannot be certified
 
@@ -2152,7 +2171,9 @@ this repo is public.
   Settings Sync carries; the rest is step one of the by-hand list in
   [Rebuild from nothing](#rebuild-from-nothing).
 - **VS Code settings** (as opposed to the extension list). Settings Sync owns
-  those; the Brewfile owns which extensions are installed.
+  those. The Brewfile declares which extensions are installed, and Settings
+  Sync carries them as well: see
+  [VS Code extensions are in the Brewfile and in Settings Sync](#vs-code-extensions-are-in-the-brewfile-and-in-settings-sync).
 - **macOS system preferences.** There is no `defaults write` bank here. They are
   reproducible in principle and miserable in practice: undocumented keys, values
   that change between releases, and settings that need a logout to take effect.
