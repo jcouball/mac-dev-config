@@ -28,6 +28,12 @@
 # did, or checked and chose to leave the flag.
 #
 # /bin/sh, not whatever $SHELL is: topgrade runs post_commands with `$SHELL -c`.
+#
+# /usr/bin/xattr by its full path, not whatever `xattr` is on the PATH. The
+# Python package of the same name installs its own `xattr`, and asdf then puts
+# a shim for it ahead of /usr/bin. That shim runs only under a Python version
+# that has the package, and fails with "No version is set for command xattr"
+# under any other. Python's xattr also has no -r.
 
 app=/Applications/Warp.app
 caskroom=/opt/homebrew/Caskroom/warp
@@ -35,7 +41,7 @@ caskroom=/opt/homebrew/Caskroom/warp
 fail_manual() {
   echo "$1" >&2
   echo "Fix the permissions or ownership of the files named above, then run:" >&2
-  echo "  xattr -drs com.apple.quarantine $app" >&2
+  echo "  /usr/bin/xattr -drs com.apple.quarantine $app" >&2
   exit 1
 }
 
@@ -52,7 +58,7 @@ flagged=$(find "$app" -xattrname com.apple.quarantine -print -quit) ||
 if [ ! -d "$caskroom" ]; then
   echo "Left the quarantine flag on $app: Homebrew does not manage this copy"
   echo "If you trust this copy, clear it with:"
-  echo "  xattr -drs com.apple.quarantine $app"
+  echo "  /usr/bin/xattr -drs com.apple.quarantine $app"
   exit 0
 fi
 
@@ -65,7 +71,7 @@ fi
 
 # -s clears the flag on symlinks themselves as well as on what they point to;
 # the DMG copy flags the links too, and without -s they would stay flagged.
-if xattr -drs com.apple.quarantine "$app"; then
+if /usr/bin/xattr -drs com.apple.quarantine "$app"; then
   echo "Removed the quarantine flag from $app"
 else
   fail_manual "Could not remove the quarantine flag from $app."
