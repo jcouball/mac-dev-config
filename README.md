@@ -2246,7 +2246,7 @@ this repo is public.
 
   For a copy of Warp that Homebrew did not install, or where the script is not
   deployed, clear the flag yourself, but only on a copy you trust:
-  `xattr -drs com.apple.quarantine /Applications/Warp.app`.
+  `/usr/bin/xattr -drs com.apple.quarantine /Applications/Warp.app`.
 - **Sign in to iCloud and the App Store separately.** They are different
   sign-ins, and only the second one satisfies `mas`.
 - **`brew bundle dump` rewrites the whole file.** Re-add it to chezmoi in the
