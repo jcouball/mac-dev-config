@@ -299,6 +299,20 @@ These live inside the runtime asdf installed, so re-pinning that runtime loses
 them. Record anything you would miss in `~/.default-npm-packages`, which asdf's
 nodejs plugin replays on every new Node install.
 
+A Python tool goes in with `uv`, not with `pip`:
+
+```bash
+uv tool install poetry
+```
+
+Don't `pip install` a tool into a Python that asdf installed. asdf puts a shim
+on the `PATH`, ahead of `/usr/bin`, for every command the tool and its
+dependencies bring. Once another Python version is the selected one, each of
+those shims fails with "No version is set for command". That is how Poetry's
+dependency `xattr` came to shadow `/usr/bin/xattr` on cortex and broke
+`clear-warp-quarantine`. `uv tool install` gives the tool an environment of its
+own and puts only the tool's own commands in `~/.local/bin`.
+
 #### Install a VS Code extension
 
 ```bash
