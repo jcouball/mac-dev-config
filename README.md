@@ -209,6 +209,16 @@ and `cask "tailscale-app"`, and each Mac installs one of them, as
 the other out. Put the line back before `chezmoi re-add`. Script 99 fails the next
 apply while either line is missing, and names it.
 
+**A dump drops `trusted: true` from the jactionlint cask.** Its tap is named
+with a URL (`tap "jdx/jactionlint", "https://github.com/jdx/jactionlint"`),
+because the tap's repository is not named `homebrew-jactionlint`. Homebrew
+records the trust under that URL
+(`https://github.com/jdx/jactionlint/jactionlint` in `trust.json`), and a dump
+does not match it to the cask, so it writes
+`cask "jdx/jactionlint/jactionlint"` alone. Put `, trusted: true` back before
+`chezmoi re-add`. jactionlint is a fork of actionlint, installed beside
+`brew "actionlint"`, and its command is `jactionlint`.
+
 #### Uninstall an application
 
 ```bash
