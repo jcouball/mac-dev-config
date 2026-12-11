@@ -4,6 +4,7 @@ tap "go-task/tap"
 tap "goreleaser/tap"
 tap "hashicorp/tap"
 tap "jcouball/tap"
+tap "jdx/jactionlint", "https://github.com/jdx/jactionlint"
 tap "minio/stable"
 tap "noahgorstein/tap"
 tap "openai/tools", trusted: true
@@ -224,6 +225,8 @@ cask "goreleaser/tap/goreleaser", trusted: true
 cask "hot"
 # iPhone management application
 cask "imazing"
+# Static checker for GitHub Actions workflow files
+cask "jdx/jactionlint/jactionlint", trusted: true
 # Automatically ejects external drives
 cask "jettison"
 # Open-source screen recorder built with web technology
