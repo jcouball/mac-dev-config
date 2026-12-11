@@ -1,0 +1,86 @@
+#!/bin/sh
+#
+# Remove Homebrew's quarantine flag from the command-line tools that come as
+# casks: jactionlint and goreleaser.
+#
+# Homebrew quarantines every cask it installs, and an upgrade is a new
+# download with a new flag. macOS then asks, at the desktop, before the tool's
+# first run: '"jactionlint" is an app downloaded from the Internet. Are you
+# sure you want to open it?' A run from an ssh session has no desktop to ask
+# at, so the kernel kills it (exit 137, and "ASP: Security policy would not
+# allow process" in the log) until someone answers the dialog. Seen on cortex
+# on 2026-12-11, for both tools. Homebrew removed `--no-quarantine` in
+# version 6, so the flag has to be cleared after the fact. The go-task cask
+# clears its own flag when it installs, which is why `task` is not here.
+#
+# Called from two places, so both install paths are covered: script 02 after
+# `brew bundle`, and topgrade's post_commands after a cask upgrade.
+#
+# Clearing the flag skips Gatekeeper's check of the file, so this script makes
+# two checks in its place, and leaves the flag on a file that fails either:
+#
+#   - the code signature verifies, so the file is as its signer made it
+#   - the signing team is the one named below for that tool
+#
+# Only files under Homebrew's Caskroom are looked at: a copy of the tool from
+# anywhere else is left alone.
+#
+# Prints a line when it removes a flag or leaves one in place, and nothing for
+# a tool that is not installed or not flagged.
+#
+# Exit 1 means a flag could not be removed; exit 0 means every flag was
+# removed, or was checked and left.
+#
+# /bin/sh, not whatever $SHELL is: topgrade runs post_commands with `$SHELL -c`.
+#
+# /usr/bin/xattr by its full path, not whatever `xattr` is on the PATH:
+# clear-warp-quarantine says why.
+
+# Where Homebrew keeps casks. The variable is for tests, which point it at a
+# directory of stand-ins.
+caskroom="${CASK_TOOL_QUARANTINE_CASKROOM:-/opt/homebrew/Caskroom}"
+
+# Each line: the cask, its command, and the team that signs it.
+tools='jactionlint jactionlint 4993Y37DX6
+goreleaser goreleaser SRV7USCUUN'
+
+status=0
+
+clear_flag() {
+  file=$1
+  team=$2
+
+  # No flag, or no such attribute to read: nothing to do.
+  /usr/bin/xattr -p com.apple.quarantine "$file" >/dev/null 2>&1 || return 0
+
+  if ! codesign --verify --strict "$file" 2>/dev/null; then
+    echo "Left the quarantine flag on $file: its code signature is missing or broken"
+    return 0
+  fi
+
+  signed_by=$(codesign --display --verbose=2 "$file" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  if [ "$signed_by" != "$team" ]; then
+    echo "Left the quarantine flag on $file: it is signed by team ${signed_by:-(none)}, not $team"
+    return 0
+  fi
+
+  if /usr/bin/xattr -d com.apple.quarantine "$file"; then
+    echo "Removed the quarantine flag from $file"
+  else
+    echo "Could not remove the quarantine flag from $file." >&2
+    echo "Fix the permissions or ownership of that file, then run this script again." >&2
+    status=1
+  fi
+}
+
+while read -r cask command team; do
+  # One directory for each installed version; usually there is one.
+  for file in "$caskroom/$cask"/*/"$command"; do
+    [ -f "$file" ] || continue
+    clear_flag "$file" "$team"
+  done
+done <<LIST
+$tools
+LIST
+
+exit "$status"
