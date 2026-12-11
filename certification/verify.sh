@@ -219,10 +219,15 @@ if [ -f "$BREWFILE" ]; then
   # exception you cannot enumerate is indistinguishable from a bug you have
   # stopped noticing.
   #
-  #   zoom            its installer package's postinstall scripts fail in a VM
+  #   zoom               its installer package's postinstall scripts fail in
+  #                      a VM
+  #   openai/tools/tart  macOS refuses Homebrew's change to the binary inside
+  #                      tart.app over ssh, and a VM cannot create VMs
   #
-  # It installs and works on real hardware; that cannot be proven here.
-  vm_exceptions='zoom'
+  # Both install and work on real hardware; that cannot be proven here. An
+  # entry is matched as a whole word of brew's line, so `openai/tools/tart`
+  # does not also excuse another formula whose name starts with it.
+  vm_exceptions='zoom openai/tools/tart'
 
   if grep -q "dependencies are satisfied" <<<"$check_out"; then
     ok "brew bundle check satisfied$([ "$SKIP_MAS" = 1 ] && echo " (excluding $mas_count App Store apps)")"
@@ -236,7 +241,7 @@ if [ -f "$BREWFILE" ]; then
         [ -n "$line" ] || continue
         hit=0
         for e in $vm_exceptions; do
-          case "$line" in *"$e"*) hit=1 ;; esac
+          case "$line" in *" $e "*) hit=1 ;; esac
         done
         if [ "$hit" = 1 ]; then
           excepted="$excepted$line

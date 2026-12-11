@@ -25,8 +25,8 @@
 # THE DEVIATIONS
 #
 # The point of certification is to run what the README says, not a convenient
-# variant, so deviations have to be named. Every run has exactly four. Three
-# are forced by the platform rather than chosen, and the fourth is what makes
+# variant, so deviations have to be named. Every run has exactly five. Four
+# are forced by the platform rather than chosen, and the fifth is what makes
 # it a test of a candidate:
 #
 #   1. --promptString  There is no human at the VM's console to answer chezmoi's
@@ -41,7 +41,18 @@
 #                      run for minutes at 0% CPU before erroring. Skipping it
 #                      buys back that time. verify.sh still names zoom as an
 #                      unverified entry, so it cannot be quietly forgotten.
-#   4. --branch <name> In every run. The README's command clones stable, the
+#   4. BREW_SKIP=openai/tools/tart
+#                      Homebrew installs tart and then tries to change the
+#                      binary inside the signed tart.app. macOS asks for the
+#                      App Management permission for that, and refuses it in an
+#                      ssh session, which has no desktop to ask on. The install
+#                      still finishes, but every run logs "Operation not
+#                      permitted" and "Failed to fix install linkage", errors
+#                      nobody can act on. A VM cannot run tart either: Apple
+#                      Silicon has no nested virtualization. Skipping it keeps
+#                      the log to errors that mean something. verify.sh names
+#                      tart as an unverified entry, as it does zoom.
+#   5. --branch <name> In every run. The README's command clones stable, the
 #                      branch that holds what has been certified. This one
 #                      clones what is about to be: main, or the branch named
 #                      with --branch, so a change can be certified before it
@@ -379,7 +390,7 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
   # will never come.
   # shellcheck disable=SC2016  # $(...) must stay unexpanded: it runs in the guest.
   BOOTSTRAP='set -e
-export SKIP_MAS=1 NONINTERACTIVE=1 HOMEBREW_BUNDLE_CASK_SKIP=zoom
+export SKIP_MAS=1 NONINTERACTIVE=1 HOMEBREW_BUNDLE_CASK_SKIP=zoom HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 eval "$(/opt/homebrew/bin/brew shellenv)"
 brew install chezmoi
