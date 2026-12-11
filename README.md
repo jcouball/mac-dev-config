@@ -761,9 +761,9 @@ half. The three newest also give cortex's result. The count of checks
 changes from tag to tag as `verify.sh` gains or drops checks; that is
 expected, and is why a tightened check triggers re-certification.
 
-The exclusions are the 14 App Store apps and `zoom`, which an Apple Silicon VM
-structurally cannot do, and signing in to Tailscale, which a VM can do and an
-unattended run cannot: a person has to approve the login in a browser.
+The exclusions are the 14 App Store apps, `zoom` and `tart`, which an Apple
+Silicon VM structurally cannot do, and signing in to Tailscale, which a VM can
+do and an unattended run cannot: a person has to approve the login in a browser.
 (`postgresql@17`'s service was another until the formula was removed from
 `.Brewfile`.) They are
 reported as `SKIP`, never `WARN`, because a warning you are expected to ignore
@@ -777,10 +777,10 @@ Build it once and keep it. Reverting costs seconds, and rebuilding this
 environment costs an hour.
 
 tart is declared in `.Brewfile`, so a rebuilt Mac can re-certify itself without
-an undeclared prerequisite in the recovery path. The cost is that the
-certification VM installs tart too, where it is useless, because Apple Silicon
-has no nested virtualization and a VM cannot create VMs. A few unused megabytes
-in a throwaway machine is cheaper than a hole in the emergency procedure.
+an undeclared prerequisite in the recovery path. The certification VM does not
+install it: `certify.sh` skips it there, and
+[What certification cannot cover](#what-certification-cannot-cover) says why.
+A real Mac installs it, and `verify.sh` on real hardware checks it.
 
 ```bash
 # --disk-size MUST be set here. It cannot be fixed later: `tart set --disk-size`
@@ -2099,19 +2099,32 @@ itself so there is no second list to drift. `verify.sh` reports them as
 `SKIP` rather than silently passing over them. **They must be checked on real
 hardware.**
 
-One more entry turned out to be structurally impossible in a VM, and is
+Two more entries turned out to be structurally impossible in a VM, and are
 named individually in `verify.sh`, because an exception you cannot enumerate
 is indistinguishable from a bug you have stopped noticing:
 
 | Entry | Why a VM cannot do it |
 | --- | --- |
 | **zoom** | The installer package's postinstall scripts fail. `installer` reports "An error occurred while running scripts from the package". It installs fine on real hardware. |
+| **tart** | A VM cannot create VMs, because Apple Silicon has no nested virtualization. The install also logs errors over ssh, described below. It installs and runs on real hardware. |
 
 Zoom hangs before it fails. The postinstall script launches `ZoomUpdater`,
 which waits on a GUI session that will never appear, so `installer` sits at 0%
 CPU for minutes with no output before erroring. `certify.sh` skips it with
 `HOMEBREW_BUNDLE_CASK_SKIP=zoom` to save that time. `verify.sh` still lists it
 as unverified, so it cannot be forgotten.
+
+tart installs in the VM, but with errors nobody can act on. After unpacking
+the formula, Homebrew changes the mode of the binary inside the signed
+`tart.app`. macOS requires the App Management permission to change another
+developer's app bundle, and refuses the request in an ssh session, which has
+no desktop to show the prompt on. Homebrew prints `Pathname#chmod: Operation
+not permitted` and "Failed to fix install linkage" and carries on. A run was
+certified with those lines in its log every time. `certify.sh` now skips the
+formula with `HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart`, so that an error
+in the log is one to read. The skip takes the full name as `.Brewfile` writes
+it: `tart` alone skips nothing. `softnet`, which only tart depends on, stops
+installing with it. `verify.sh` lists tart as unverified beside Zoom.
 
 **The VM never turns Remote Login on.** `certify.sh` drives the VM over ssh, so
 the base image has Remote Login on before the apply starts, and script 07

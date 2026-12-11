@@ -20,8 +20,9 @@
 # audits what this script did and does not trust it.
 #
 # The entry is ADDED to a skip list that is already set, not put in its place.
-# certify.sh sets HOMEBREW_BUNDLE_CASK_SKIP=zoom for the VM, where Zoom's
-# installer hangs, and that has to survive.
+# certify.sh sets HOMEBREW_BUNDLE_CASK_SKIP=zoom and
+# HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart for the VM, where Zoom's
+# installer hangs and tart's install logs errors, and both have to survive.
 #
 # `brew bundle dump` is not for this script: a dump skips nothing.
 
