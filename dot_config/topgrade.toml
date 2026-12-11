@@ -37,3 +37,6 @@ greedy_cask = true
 # shared with script 02, which covers the first install. topgrade always prints
 # the name as a header; the script adds a line only when Warp is quarantined.
 "Warp quarantine check" = "\"$HOME/.local/bin/clear-warp-quarantine\""
+# The same for the command-line tools that come as casks, jactionlint and
+# goreleaser. While one is flagged, a run of it from an ssh session is killed.
+"Cask tool quarantine check" = "\"$HOME/.local/bin/clear-cask-tool-quarantine\""

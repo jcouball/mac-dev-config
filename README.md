@@ -1016,6 +1016,7 @@ dot_pip/pip.conf
 dot_pip/pip.conf.external          a second copy of pip.conf
 dot_config/The Clock(Neuromancer) backup.tclk   a settings backup from The Clock on Neuromancer
 dot_local/bin/executable_clear-warp-quarantine   clears Homebrew's quarantine flag from Warp
+dot_local/bin/executable_clear-cask-tool-quarantine   clears it from jactionlint and goreleaser
 dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tailscale entry this Mac does not run
 dot_local/bin/symlink_rex          ~/.local/bin/rex, a link to the rex inside Rex.app
 empty_dot_irbrc
@@ -2271,6 +2272,21 @@ this repo is public.
   For a copy of Warp that Homebrew did not install, or where the script is not
   deployed, clear the flag yourself, but only on a copy you trust:
   `/usr/bin/xattr -drs com.apple.quarantine /Applications/Warp.app`.
+- **A command-line tool that comes as a cask is killed in an ssh session
+  until its flag is cleared.** Homebrew quarantines jactionlint and
+  goreleaser as it does Warp, on every install and upgrade. Before the first
+  run macOS asks at the desktop, "jactionlint is an app downloaded from the
+  Internet. Are you sure you want to open it?" A run over ssh has no desktop
+  to ask at, so it exits 137, and the kernel logs "ASP: Security policy would
+  not allow process". `~/.local/bin/clear-cask-tool-quarantine` removes the
+  flag, but only from a file under Homebrew's Caskroom whose code signature
+  verifies and whose signing team is the one the script names for that tool.
+  Script 02 and topgrade run it where they run the Warp script, and
+  `verify.sh` warns if either tool is still flagged. After any other install
+  or upgrade, run it by hand. A new tool of this kind needs a line in the
+  script's list, with its signing team from
+  `codesign --display --verbose=2 <file>`. The go-task cask clears its own
+  flag, so `task` needs none.
 - **Sign in to iCloud and the App Store separately.** They are different
   sign-ins, and only the second one satisfies `mas`.
 - **`brew bundle dump` rewrites the whole file.** Re-add it to chezmoi in the

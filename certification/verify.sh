@@ -274,6 +274,22 @@ else
   bad "~/.Brewfile missing -- cannot check packages"
 fi
 
+# The command-line tools that come as casks. A WARN, not a FAIL, as for Warp
+# below: the tool is installed, and one command clears the flag. While it is
+# flagged, a run from an ssh session is killed. Seen when the cask was
+# installed or upgraded outside script 02 and topgrade, or when
+# clear-cask-tool-quarantine left the flag because a signature check failed.
+for cask_tool in jactionlint goreleaser; do
+  for cask_tool_file in "/opt/homebrew/Caskroom/$cask_tool"/*/"$cask_tool"; do
+    [ -f "$cask_tool_file" ] || continue
+    if /usr/bin/xattr -p com.apple.quarantine "$cask_tool_file" >/dev/null 2>&1; then
+      caution "$cask_tool is still quarantined" "run ~/.local/bin/clear-cask-tool-quarantine"
+    else
+      ok "$cask_tool not quarantined"
+    fi
+  done
+done
+
 # --- VS Code extensions ----------------------------------------------------
 
 section "VS Code"

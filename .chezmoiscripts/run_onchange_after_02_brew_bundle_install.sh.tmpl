@@ -117,7 +117,11 @@ BUNDLE="$HOME/.local/bin/brew-bundle-this-mac"
 # exits below. Not fatal, for the same reason pass 1 is not -- a Gatekeeper
 # dialog on first launch is no reason to skip the runtimes. The script is
 # shared with topgrade's post_commands; see it for why the flag is a problem.
-trap '"$HOME/.local/bin/clear-warp-quarantine" || true' EXIT
+#
+# The same trap clears the flag from the command-line tools that come as
+# casks, jactionlint and goreleaser, which an ssh session cannot run while
+# they are flagged. clear-cask-tool-quarantine says why.
+trap '"$HOME/.local/bin/clear-warp-quarantine" || true; "$HOME/.local/bin/clear-cask-tool-quarantine" || true' EXIT
 
 echo ">> Installing from Brewfile (excluding $mas_count Mac App Store apps)..."
 if HOMEBREW_BUNDLE_MAS_SKIP="$mas_ids" "$BUNDLE" --file="$BREWFILE"; then
