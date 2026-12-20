@@ -10,13 +10,13 @@
 # this line -- chezmoi owns this file and would overwrite the append anyway.
 [[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
 
-# Initialize asdf in .zprofile (instead of .zshrc) so that asdf is available in
-# a non-interactive shell started from a login shell: a git hook, a Makefile.
+# mise's shims go on the PATH in .zprofile (instead of .zshrc) so that its runtimes
+# are found in a non-interactive shell started from a login shell: a git hook, a
+# Makefile. Interactive shells also run `mise activate`, in .zshrc.
 # A zsh that no login shell started, such as `ssh cortex <command>`, never reads
 # this file; .zshenv does the same three things for it. Keep the two in step.
-if [[ -d "/opt/homebrew/opt/asdf/bin" ]]; then
-  export ASDF_DATA_DIR="$HOME/.asdf"
-  export PATH="/opt/homebrew/opt/asdf/bin:$ASDF_DATA_DIR/shims:$PATH"
+if [[ -x /opt/homebrew/bin/mise ]]; then
+  export PATH="$HOME/.local/share/mise/shims:$PATH"
 fi
 
 # Set PATH for python programs installed with pip

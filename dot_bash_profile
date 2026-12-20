@@ -8,10 +8,9 @@
 # User specific environment and startup programs
 export PATH=$HOME/bin:$PATH
 
-# Load asdf if available
-if [[ -d "/opt/homebrew/opt/asdf/bin" ]]; then
-  export ASDF_DATA_DIR="$HOME/.asdf"
-  export PATH="/opt/homebrew/opt/asdf/bin:$ASDF_DATA_DIR/shims:$PATH"
+# Put mise's shims on the PATH if mise is installed
+if [[ -x /opt/homebrew/bin/mise ]]; then
+  export PATH="$HOME/.local/share/mise/shims:$PATH"
 fi
 
 # git() {

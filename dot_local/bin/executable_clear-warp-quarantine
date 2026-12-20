@@ -30,10 +30,10 @@
 # /bin/sh, not whatever $SHELL is: topgrade runs post_commands with `$SHELL -c`.
 #
 # /usr/bin/xattr by its full path, not whatever `xattr` is on the PATH. The
-# Python package of the same name installs its own `xattr`, and asdf then puts
-# a shim for it ahead of /usr/bin. That shim runs only under a Python version
-# that has the package, and fails with "No version is set for command xattr"
-# under any other. Python's xattr also has no -r.
+# Python package of the same name installs its own `xattr`, and a Python from a
+# version manager puts it ahead of /usr/bin. With asdf, that was a shim that
+# failed under any Python version without the package. Python's xattr also has
+# no -r.
 
 app=/Applications/Warp.app
 caskroom=/opt/homebrew/Caskroom/warp

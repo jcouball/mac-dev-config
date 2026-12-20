@@ -54,8 +54,8 @@ section() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 excluded() { EXCLUDED=$((EXCLUDED + 1)); printf '  %s  %s\n' "$(dim SKIP)" "$1"; [ $# -gt 1 ] && printf '        %s\n' "$(dim "$2")"; return 0; }
 
 [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
-export ASDF_DATA_DIR="${ASDF_DATA_DIR:-$HOME/.asdf}"
-export PATH="$ASDF_DATA_DIR/shims:$PATH"
+MISE_DIR="$HOME/.local/share/mise"
+export PATH="$MISE_DIR/shims:$PATH"
 
 printf '\033[1mVerifying %s (%s)\033[0m\n' "$(scutil --get ComputerName 2>/dev/null || echo '?')" "$(sw_vers -productVersion)"
 
@@ -175,8 +175,8 @@ fi
 
 section "Managed files"
 
-for f in .zshrc .zprofile .zshenv .Brewfile .tool-versions .gitconfig .asdfrc .p10k.zsh \
-         .ssh/config .ssh/authorized_keys; do
+for f in .zshrc .zprofile .zshenv .Brewfile .gitconfig .p10k.zsh \
+         .config/mise/config.toml .ssh/config .ssh/authorized_keys; do
   if [ -f "$HOME/$f" ]; then
     ok "~/$f"
   else
@@ -352,53 +352,57 @@ fi
 
 # --- Runtimes --------------------------------------------------------------
 
-section "Runtimes (asdf)"
+section "Runtimes (mise)"
 
-if command -v asdf >/dev/null 2>&1; then
-  ok "asdf installed ($(asdf --version 2>/dev/null | awk '{print $3}'))"
+mise_config="$HOME/.config/mise/config.toml"
+if command -v mise >/dev/null 2>&1; then
+  ok "mise installed ($(mise --version 2>/dev/null | awk '{print $1}'))"
 
-  if [ -f "$HOME/.tool-versions" ]; then
-    current="$(asdf current 2>/dev/null)"
-    declared=$(grep -c '^[^[:space:]#]' "$HOME/.tool-versions")
+  if [ -f "$mise_config" ]; then
+    # Asked from /, where the global config is the only one mise reads: the
+    # answer is about what this repo declares, not about the directory this
+    # script was started in.
+    mise_list="$(cd / && mise ls --global --missing --no-header 2>/dev/null)"
+    mise_exit=$?
+    mise_missing="$(awk 'NF { printf "%s%s", sep, $1; sep = " " }' <<<"$mise_list")"
+    declared=$(awk '/^\[tools\]/ { t = 1; next } /^\[/ { t = 0 } t && /^[^#[:space:]].*=/ { n++ } END { print n + 0 }' "$mise_config")
+    if [ "$mise_exit" -ne 0 ]; then
+      bad "mise could not list its tools (exit $mise_exit)" "see: mise ls --global --missing"
+    elif [ "$declared" -eq 0 ]; then
+      bad "no tools declared in ~/.config/mise/config.toml"
+    elif [ -n "$mise_missing" ]; then
+      bad "declared in config.toml but not installed: $mise_missing"
+    else
+      ok "all $declared tools declared in config.toml installed"
+    fi
 
-    while read -r tool want; do
-      [ -n "$tool" ] || continue
-      case "$tool" in \#*) continue ;; esac
-
-      line=$(printf '%s\n' "$current" | awk -v t="$tool" '$1 == t')
-      if [ -z "$line" ]; then
-        bad "$tool not reported by asdf current"
-        continue
-      fi
-
-      got=$(printf '%s' "$line" | awk '{print $2}')
-      inst=$(printf '%s' "$line" | awk '{print $NF}')
-
-      if [ "$inst" != "true" ]; then
-        bad "$tool $want declared but not installed"
-      elif [ "$got" != "$want" ]; then
-        bad "$tool resolves to $got, .tool-versions declares $want"
-      else
+    # The runtimes are pinned to exact versions, so the version is checked too.
+    for tool in go node python ruby rust; do
+      want="$(sed -n "s/^${tool}[[:space:]]*=[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" "$mise_config" | head -1)"
+      got="$(cd / && mise current "$tool" 2>/dev/null | awk '{print $1}')"
+      if [ -z "$want" ]; then
+        bad "$tool is not pinned in config.toml"
+      elif [ "$got" = "$want" ]; then
         ok "$tool $got"
+      else
+        bad "$tool resolves to ${got:-nothing}, config.toml pins $want"
       fi
-    done < "$HOME/.tool-versions"
+    done
 
     # The shims must actually be the thing a shell reaches, not just present.
     for bin in ruby node python go; do
       resolved="$(command -v "$bin" 2>/dev/null || true)"
       case "$resolved" in
-        "$ASDF_DATA_DIR"/shims/*) ok "$bin resolves through asdf shims" ;;
+        "$MISE_DIR"/shims/*) ok "$bin resolves through mise shims" ;;
         "") bad "$bin not on PATH" ;;
-        *)  caution "$bin resolves to $resolved" "expected an asdf shim" ;;
+        *)  caution "$bin resolves to $resolved" "expected a mise shim" ;;
       esac
     done
-
-    printf '        (%s tools declared)\n' "$declared"
   else
-    bad "~/.tool-versions missing"
+    bad "~/.config/mise/config.toml missing"
   fi
 else
-  bad "asdf not on PATH"
+  bad "mise not on PATH" "script 02 installs it from .Brewfile"
 fi
 
 # --- Shell environment -----------------------------------------------------
@@ -421,8 +425,8 @@ case "$login_path" in
   *) bad "Homebrew not on PATH in a login shell" ;;
 esac
 case "$login_path" in
-  *"$ASDF_DATA_DIR/shims"*) ok "asdf shims on PATH in a login shell" ;;
-  *) bad "asdf shims not on PATH in a login shell" ;;
+  *"$MISE_DIR/shims"*) ok "mise shims on PATH in a login shell" ;;
+  *) bad "mise shims not on PATH in a login shell" ;;
 esac
 
 # A zsh that is neither a login shell nor interactive, started with the PATH
@@ -441,8 +445,8 @@ case "$bare_path" in
   *) bad "Homebrew not on PATH in a shell that is not a login shell" ".zshenv sets it; \`ssh <host> <command>\` reads nothing else" ;;
 esac
 case "$bare_path" in
-  *"$ASDF_DATA_DIR/shims"*) ok "asdf shims on PATH in a shell that is not a login shell" ;;
-  *) bad "asdf shims not on PATH in a shell that is not a login shell" ;;
+  *"$MISE_DIR/shims"*) ok "mise shims on PATH in a shell that is not a login shell" ;;
+  *) bad "mise shims not on PATH in a shell that is not a login shell" ;;
 esac
 bare_chezmoi="$(bare_env 'command -v chezmoi')"
 case "$bare_chezmoi" in
@@ -459,17 +463,18 @@ esac
 # shims first itself.
 #
 # python3 is the probe because Homebrew links one, as a dependency of other
-# formulae, so it is the name that goes wrong when .zshrc leaves Homebrew ahead
-# of the shims. Run through `script` for the pty, as the startup check below is.
+# formulae, so it is the name that goes wrong when .zshrc leaves Homebrew ahead.
+# .zshrc runs `mise activate`, which puts each runtime's own directory on PATH,
+# so the answer is under installs and not under shims. Run through `script` for the pty, as the startup check below is.
 # shellcheck disable=SC2016  # $(command -v python3) is for the inner zsh to run, not this script.
 interactive_python3="$(script -q /dev/null zsh -lic 'printf "python3=%s\n" "$(command -v python3)"' </dev/null 2>&1 \
   | tr -d '\r' \
   | sed -n 's/.*python3=//p' \
   | tail -1)"
 case "$interactive_python3" in
-  "$ASDF_DATA_DIR"/shims/*) ok "python3 resolves through asdf shims in an interactive login shell" ;;
+  "$MISE_DIR"/installs/*) ok "python3 resolves to mise's in an interactive login shell" ;;
   "") bad "python3 not on PATH in an interactive login shell" ;;
-  *)  bad "python3 resolves to $interactive_python3 in an interactive login shell" "expected an asdf shim" ;;
+  *)  bad "python3 resolves to $interactive_python3 in an interactive login shell" "expected a path under $MISE_DIR/installs" ;;
 esac
 
 # An interactive shell must start cleanly: no output at all, and a zero exit.

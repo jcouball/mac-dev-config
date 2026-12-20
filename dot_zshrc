@@ -12,9 +12,13 @@ export PATH="$HOME/bin:$PATH"
 # provisioning run, before Homebrew exists, does not error on every start.
 [[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
 
-# brew shellenv just put Homebrew first. Keep the asdf shims ahead of it so that
-# asdf's runtimes win over any copy Homebrew installed as a dependency.
-[[ -n "$ASDF_DATA_DIR" ]] && export PATH="$ASDF_DATA_DIR/shims:$PATH"
+# brew shellenv just put Homebrew first. `mise activate` puts each runtime's own
+# directory ahead of it, so that mise's runtimes win over any copy Homebrew
+# installed as a dependency. It also skips the shims, which makes every command
+# faster to start, and switches versions on `cd` into a project that has a
+# mise.toml or a .tool-versions. Guarded: chezmoi writes this file before script
+# 02 installs mise.
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
 
 # Load Cargo (Rust) environment if installed
 [[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"
