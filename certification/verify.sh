@@ -284,7 +284,7 @@ fi
 # flagged, a run from an ssh session is killed. Seen when the cask was
 # installed or upgraded outside script 02 and topgrade, or when
 # clear-cask-tool-quarantine left the flag because a signature check failed.
-for cask_tool in jactionlint goreleaser; do
+for cask_tool in arbitre goreleaser; do
   for cask_tool_file in "/opt/homebrew/Caskroom/$cask_tool"/*/"$cask_tool"; do
     [ -f "$cask_tool_file" ] || continue
     if /usr/bin/xattr -p com.apple.quarantine "$cask_tool_file" >/dev/null 2>&1; then

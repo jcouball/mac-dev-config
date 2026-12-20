@@ -119,7 +119,7 @@ BUNDLE="$HOME/.local/bin/brew-bundle-this-mac"
 # shared with topgrade's post_commands; see it for why the flag is a problem.
 #
 # The same trap clears the flag from the command-line tools that come as
-# casks, jactionlint and goreleaser, which an ssh session cannot run while
+# casks, arbitre and goreleaser, which an ssh session cannot run while
 # they are flagged. clear-cask-tool-quarantine says why.
 trap '"$HOME/.local/bin/clear-warp-quarantine" || true; "$HOME/.local/bin/clear-cask-tool-quarantine" || true' EXIT
 

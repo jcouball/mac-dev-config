@@ -209,15 +209,16 @@ and `cask "tailscale-app"`, and each Mac installs one of them, as
 the other out. Put the line back before `chezmoi re-add`. Script 99 fails the next
 apply while either line is missing, and names it.
 
-**A dump drops `trusted: true` from the jactionlint cask.** Its tap is named
-with a URL (`tap "jdx/jactionlint", "https://github.com/jdx/jactionlint"`),
-because the tap's repository is not named `homebrew-jactionlint`. Homebrew
+**A dump drops `trusted: true` from the arbitre cask.** Its tap is named
+with a URL (`tap "jdx/arbitre", "https://github.com/jdx/arbitre"`),
+because the tap's repository is not named `homebrew-arbitre`. Homebrew
 records the trust under that URL
-(`https://github.com/jdx/jactionlint/jactionlint` in `trust.json`), and a dump
+(`https://github.com/jdx/arbitre/arbitre` in `trust.json`), and a dump
 does not match it to the cask, so it writes
-`cask "jdx/jactionlint/jactionlint"` alone. Put `, trusted: true` back before
-`chezmoi re-add`. jactionlint is a fork of actionlint, installed beside
-`brew "actionlint"`, and its command is `jactionlint`.
+`cask "jdx/arbitre/arbitre"` alone. Put `, trusted: true` back before
+`chezmoi re-add`. arbitre is a fork of actionlint, installed beside
+`brew "actionlint"`, and its command is `arbitre`. Before version 3 it was
+called jactionlint.
 
 #### Uninstall an application
 
@@ -1017,7 +1018,7 @@ dot_pip/pip.conf
 dot_pip/pip.conf.external          a second copy of pip.conf
 dot_config/The Clock(Neuromancer) backup.tclk   a settings backup from The Clock on Neuromancer
 dot_local/bin/executable_clear-warp-quarantine   clears Homebrew's quarantine flag from Warp
-dot_local/bin/executable_clear-cask-tool-quarantine   clears it from jactionlint and goreleaser
+dot_local/bin/executable_clear-cask-tool-quarantine   clears it from arbitre and goreleaser
 dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tailscale entry this Mac does not run
 dot_local/bin/symlink_rex          ~/.local/bin/rex, a link to the rex inside Rex.app
 empty_dot_irbrc
@@ -2302,12 +2303,14 @@ this repo is public.
   deployed, clear the flag yourself, but only on a copy you trust:
   `/usr/bin/xattr -drs com.apple.quarantine /Applications/Warp.app`.
 - **A command-line tool that comes as a cask is killed in an ssh session
-  until its flag is cleared.** Homebrew quarantines jactionlint and
+  until its flag is cleared.** Homebrew quarantines arbitre and
   goreleaser as it does Warp, on every install and upgrade. Before the first
-  run macOS asks at the desktop, "jactionlint is an app downloaded from the
-  Internet. Are you sure you want to open it?" A run over ssh has no desktop
-  to ask at, so it exits 137, and the kernel logs "ASP: Security policy would
-  not allow process". `~/.local/bin/clear-cask-tool-quarantine` removes the
+  run macOS asks at the desktop, naming the tool. For goreleaser the dialog
+  reads "goreleaser is an app downloaded from the Internet. Are you sure you
+  want to open it?" The dialog for arbitre is the same under its own name. A
+  run over ssh has no desktop to ask at, so it exits 137, and the kernel logs
+  "ASP: Security policy would not allow process".
+  `~/.local/bin/clear-cask-tool-quarantine` removes the
   flag, but only from a file under Homebrew's Caskroom whose code signature
   verifies and whose signing team is the one the script names for that tool.
   Script 02 and topgrade run it where they run the Warp script, and
