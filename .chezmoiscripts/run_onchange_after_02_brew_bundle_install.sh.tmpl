@@ -10,8 +10,8 @@
 # after_ because this reads ~/.Brewfile, which chezmoi has to write first. The
 # numeric prefix does not do that job -- it only orders the scripts relative to
 # each other. What decides script-vs-file order is the target name, and
-# ".chezmoiscripts/" (".c") sorts after ".Brewfile" (".B") but before
-# ".tool-versions" (".t"). See "Two path traps" in the README.
+# ".chezmoiscripts/" (".ch") sorts after ".Brewfile" (".B") but before
+# ".config/" (".co"). See "Two path traps" in the README.
 #
 # .Brewfile hash: {{ include "dot_Brewfile" | sha256sum }}
 
@@ -40,8 +40,8 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 # Stop if the Command Line Tools are missing or broken.
 #
 # This is the one failure here that is fatal, because nothing below it can
-# work without them: any formula that builds from source fails, and asdf
-# compiles the runtimes in script 04 with the same tools.
+# work without them: any formula that builds from source fails, and so does
+# any gem or Python package that compiles an extension.
 #
 # Both halves of the test are needed. A CLT directory with no package receipt
 # is what Homebrew reports as "Your Command Line Tools (CLT) does not support

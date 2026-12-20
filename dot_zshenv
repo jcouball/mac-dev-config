@@ -15,7 +15,7 @@ if /usr/libexec/java_home >/dev/null 2>&1; then
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-# Homebrew, asdf's shims and ~/.local/bin, for a zsh that is not a login shell.
+# Homebrew, mise's shims and ~/.local/bin, for a zsh that is not a login shell.
 #
 # sshd runs `ssh cortex <command>` as `zsh -c`, which is neither a login shell
 # nor interactive: it reads this file and nothing else. Without this block it
@@ -30,9 +30,8 @@ fi
 if [[ ! -o login ]]; then
   [[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
 
-  if [[ -d "/opt/homebrew/opt/asdf/bin" ]]; then
-    export ASDF_DATA_DIR="$HOME/.asdf"
-    export PATH="/opt/homebrew/opt/asdf/bin:$ASDF_DATA_DIR/shims:$PATH"
+  if [[ -x /opt/homebrew/bin/mise ]]; then
+    export PATH="$HOME/.local/share/mise/shims:$PATH"
   fi
 
   export PATH="$HOME/.local/bin:$PATH"

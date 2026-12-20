@@ -21,7 +21,7 @@ they are cloned into. Issues that span more than one of them are filed there.
 | Shell | zsh + powerlevel10k |
 | Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10 and on trial, as [Rex](#rex) says) |
 | Package manager | Homebrew: 84 formulae, 40 casks, 49 VS Code extensions, 14 App Store apps |
-| Runtimes | asdf, 5 tools |
+| Runtimes | mise, 5 runtimes |
 | Rebuild | certified on a clean VM, except the App Store layer; each run is a `certified/` tag |
 
 ---
@@ -259,41 +259,43 @@ Casks cannot be pinned. For those, exclude them from topgrade instead.
 #### Upgrade a language version
 
 ```bash
-asdf install ruby 4.0.7
-asdf set --home ruby 4.0.7
-chezmoi re-add ~/.tool-versions
+mise use -g ruby@4.0.10
+chezmoi re-add ~/.config/mise/config.toml
 # then commit it on a branch and open a pull request: see "Main and stable"
 ```
 
-`asdf set --home` rewrites `~/.tool-versions`, so that file must go back to the
-repo. It is the declaration a rebuild replays. The plugin list is derived from
-it, so there is nothing else to update.
+`mise use -g` installs the version and rewrites `~/.config/mise/config.toml`, so
+that file must go back to the repo. It is the declaration a rebuild replays.
+Editing the version in `dot_config/mise/config.toml` and running `chezmoi apply`
+does the same from the source side.
 
 #### Add a new runtime
 
 ```bash
-asdf plugin add deno
-asdf install deno latest
-asdf set --home deno latest
-chezmoi re-add ~/.tool-versions
+mise use -g deno@2.6.1
+chezmoi re-add ~/.config/mise/config.toml
 ```
+
+Give an exact version. `mise upgrade`, and so topgrade, moves a tool that is set
+to `latest`.
 
 #### Pin a runtime for one project
 
 ```bash
 cd ~/src/my-project
-asdf set ruby 4.0.6
-asdf install
+mise use ruby@4.0.6
 ```
 
-No `--home`. That file belongs to the project's repo, never to this one.
+No `-g`. The file it writes belongs to the project's repo, never to this one.
+mise reads a project's `.tool-versions` as well as its `mise.toml`, so a project
+that already has one needs only `mise install`.
 
 #### Retire a runtime
 
 ```bash
-asdf uninstall ruby 4.0.6
-asdf plugin remove deno          # if nothing else needs it
-chezmoi re-add ~/.tool-versions
+mise uninstall ruby@4.0.6        # one version
+mise unuse -g deno               # the tool altogether
+chezmoi re-add ~/.config/mise/config.toml
 ```
 
 ### Layer 4 and the editor
@@ -305,9 +307,10 @@ npm i -g prettier
 gem install rubocop
 ```
 
-These live inside the runtime asdf installed, so re-pinning that runtime loses
-them. Record anything you would miss in `~/.default-npm-packages`, which asdf's
-nodejs plugin replays on every new Node install.
+These live inside the runtime mise installed, so re-pinning that runtime loses
+them. Declare an npm tool you would miss in `dot_config/mise/config.toml`
+instead, as `"npm:@github/copilot"` is. mise installs it in a directory of its
+own, where a new Node version does not touch it.
 
 A Python tool goes in with `uv`, not with `pip`:
 
@@ -315,12 +318,11 @@ A Python tool goes in with `uv`, not with `pip`:
 uv tool install poetry
 ```
 
-Don't `pip install` a tool into a Python that asdf installed. asdf puts a shim
-on the `PATH`, ahead of `/usr/bin`, for every command the tool and its
-dependencies bring. Once another Python version is the selected one, each of
-those shims fails with "No version is set for command". That is how Poetry's
-dependency `xattr` came to shadow `/usr/bin/xattr` on cortex and broke
-`clear-warp-quarantine`. `uv tool install` gives the tool an environment of its
+Don't `pip install` a tool into a Python that mise installed. Every command the
+tool and its dependencies bring then comes ahead of `/usr/bin` on the `PATH`.
+That is how Poetry's dependency `xattr` came to shadow `/usr/bin/xattr` on
+cortex, when asdf managed Python, and broke `clear-warp-quarantine`.
+`uv tool install` gives the tool an environment of its
 own and puts only the tool's own commands in `~/.local/bin`.
 
 #### Install a VS Code extension
@@ -449,7 +451,7 @@ In order:
 ```bash
 brew update && brew upgrade && brew doctor
 sudo xcode-select --install            # usually needed again
-asdf uninstall ruby 4.0.6 && asdf install    # and likewise python
+mise install --force ruby python
 ./certification/verify.sh
 ```
 
@@ -458,8 +460,9 @@ asdf uninstall ruby 4.0.6 && asdf install    # and likewise python
    rather than an upgrade.
 2. **The Command Line Tools usually need reinstalling**, which breaks `xcrun`,
    and therefore `SDKROOT`, and therefore every new shell until fixed.
-3. **Rebuild the compiled runtimes.** Ruby and Python were built against the old
-   SDK and are the most common post-upgrade breakage.
+3. **Reinstall Ruby and Python.** mise downloads both already built, but a gem or
+   a Python package with a C extension was compiled on this Mac against the old
+   SDK. Reinstalling the runtime clears those out, so install them again after.
 4. **Rosetta does not survive.** The upgrade from 26 to 27 removed it. Nothing
    this repo installs needs it, so the repo no longer installs it either.
    Install it by hand only if you add an Intel-only app, and plan to replace
@@ -591,7 +594,7 @@ ends with the commit and the tree the VM built, and a copy of the `verify.sh`
 that checked the VM is kept beside the logs.
 
 **What needs a run before it reaches `stable`:** anything a rebuild runs or
-reads. That is a provisioning script, `.Brewfile`, `.tool-versions`,
+reads. That is a provisioning script, `.Brewfile`, the mise config,
 `.chezmoi.toml.tmpl`, `.chezmoiignore`, a managed config file, and `verify.sh`.
 A tightened check counts exactly as a changed script does, because the previous
 run passed a test that no longer exists. A major macOS upgrade needs a run too,
@@ -895,7 +898,7 @@ When adding something new, which of the two it is decides which layer owns it.
 
 "dotfiles" names the mechanism, not the scope, and it is only half true here.
 Plenty of what this repo manages is not dot-prefixed, and plenty of it is not a
-file at all: the computer name, the runtimes asdf installs, the JDK link.
+file at all: the computer name, the runtimes mise installs, the JDK link.
 `mac-dev-config` names the operating system and the role, not a host, because
 the repo configures more than one Mac. It matches `windows-dev-config` and
 `ubuntu-dev-config` so the three read as one system, and it stays
@@ -934,7 +937,7 @@ emergency.
 | 0 | git + gh | **Transport.** If a setting exists only on the machine and not here, it is not managed and will be lost. |
 | 1 | chezmoi | **Declaration and orchestrator.** Config file contents, and the manifest of what should be installed. Its scripts call the layers below; it installs nothing itself. |
 | 2 | Homebrew (+ `mas`) | **Applications and stable CLI tools.** Formulae, casks, VS Code extensions and App Store apps, all from `.Brewfile`. |
-| 3 | asdf | **The five runtimes.** go, node, python, ruby and rust, pinned exactly in `.tool-versions` and never swept. |
+| 3 | mise | **The five runtimes.** go, node, python, ruby and rust, pinned exactly in `.config/mise/config.toml` and never swept. Also the npm tools declared there, which are. |
 | 4 | npm · gem · cargo · pip | **Libraries and runtime-scoped tools.** Subordinate to layer 3. Re-pin a runtime and these go with it. |
 | 5 | topgrade | **Owns nothing.** Dispatches layers 2 and 4 plus macOS updates, VS Code, gh extensions and chezmoi. |
 
@@ -950,7 +953,7 @@ emergency.
                        │  scripts invoke
           ┌────────────┼────────────┐
           ▼            ▼            ▼
-       Homebrew       asdf     npm · gem · cargo
+       Homebrew       mise     npm · gem · cargo
       apps & CLI    runtimes       libraries
           ▲            ▲            ▲
           └────────────┼────────────┘
@@ -970,8 +973,9 @@ declared.
 | GUI app or stable CLI tool | Homebrew | `dot_Brewfile` |
 | App Store app | `mas`, via Homebrew | `dot_Brewfile` (`mas` lines) |
 | VS Code extension | Homebrew | `dot_Brewfile` (`vscode` lines) |
-| Language runtime, version matters | asdf | `dot_tool-versions` |
-| Library inside a runtime | npm / gem / cargo | `dot_default-npm-packages` etc. |
+| Language runtime, version matters | mise | `dot_config/mise/config.toml` |
+| npm tool that should outlive a Node version | mise | `dot_config/mise/config.toml` (`npm:` lines) |
+| Library inside a runtime | npm / gem / cargo | nowhere; it goes with the runtime |
 | Config file contents | chezmoi | the `dot_*` file itself |
 
 ---
@@ -995,13 +999,11 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .github/workflows/continuous_integration.yml   runs the check on every pull request
 
 dot_Brewfile                       84 formulae, 40 casks, 49 extensions, 14 App Store apps
-dot_tool-versions                  the five pinned runtimes
-dot_default-npm-packages           replayed on every new Node install
-dot_asdfrc                         asdf behaviour
+dot_config/mise/config.toml        the five pinned runtimes, and npm tools
 
-dot_zshenv                         always sourced: JAVA_HOME, path_helper; Homebrew, asdf, ~/.local/bin when not a login shell
-dot_zprofile                       login shells: Homebrew, asdf, ~/.local/bin
-dot_zshrc                          interactive shells: p10k, completions, aliases
+dot_zshenv                         always sourced: JAVA_HOME, path_helper; Homebrew, mise's shims, ~/.local/bin when not a login shell
+dot_zprofile                       login shells: Homebrew, mise's shims, ~/.local/bin
+dot_zshrc                          interactive shells: mise activate, p10k, completions, aliases
 dot_p10k.zsh                       the prompt (generated by `p10k configure`)
 empty_dot_zlogin                   deliberately empty
 dot_profile / dot_bash_profile / dot_bashrc    bash equivalents
@@ -1028,8 +1030,7 @@ dot_claude/skills/rex/SKILL.md     Claude Code: the Rex skill, which asks the in
 .chezmoiscripts/
   run_onchange_00_set_computer_name.sh.tmpl                        computer, host and local host names
   run_onchange_after_02_brew_bundle_install.sh.tmpl                everything in .Brewfile
-  run_onchange_after_03_asdf_plugin_add.sh.tmpl                    plugins, derived from .tool-versions
-  run_onchange_after_04_asdf_tool_install.sh.tmpl                  the runtimes themselves
+  run_onchange_after_04_mise_install.sh.tmpl                       the runtimes, then checks that none is missing
   run_onchange_after_05_link_openjdk.sh.tmpl                       makes Homebrew's openjdk visible to macOS
   run_onchange_after_06_install_amphetamine_power_protect.sh.tmpl  Amphetamine Power Protect, laptops only
   run_onchange_after_07_sshd_remote_login.sh.tmpl                  key-only sshd, then Remote Login on
@@ -1061,20 +1062,21 @@ dotfiles need the `dot_` prefix.
 ASCII order of target name, and a script's target name includes its
 `.chezmoiscripts/` prefix. So the numeric prefixes on the script filenames order
 the scripts relative to each other and nothing else. What decides whether a
-script runs before or after a managed file is the letter `c`:
+script runs before or after a managed file is how the file's name sorts against
+`.ch`:
 
 | Target | First letters | vs `.chezmoiscripts/` |
 | --- | --- | --- |
 | `.Brewfile` | `.B` (0x42) | **before**, so script 02 sees it |
-| `.chezmoiscripts/…` | `.c` (0x63) | |
-| `.tool-versions` | `.t` (0x74) | **after**, so scripts 03 and 04 do not see it |
+| `.chezmoiscripts/…` | `.ch` (0x63 0x68) | |
+| `.config/mise/config.toml` | `.co` (0x63 0x6f) | **after**, so script 04 does not see it |
 
 That is not a theory. Applying a stripped-down copy of this repo to an empty
 destination, with one script carrying `after_` and one without:
 
 ```text
-NO-AFTER script: .tool-versions exists? NO;  .Brewfile exists? YES
-AFTER script:    .tool-versions exists? YES; .Brewfile exists? YES
+NO-AFTER script: mise config exists? NO;  .Brewfile exists? YES
+AFTER script:    mise config exists? YES; .Brewfile exists? YES
 ```
 
 Every script that reads a chezmoi-managed file therefore uses `run_..._after_`,
@@ -1105,10 +1107,10 @@ in different circumstances and by different kinds of shell:
 | File | Sourced by | Holds |
 | --- | --- | --- |
 | `.zshenv` | every zsh, including non-interactive ones | `JAVA_HOME`, `path_helper`. Things a script invoked by an app must see. In a zsh that is not a login shell, also what `.zprofile` holds. |
-| `.zprofile` | login shells | Homebrew's `shellenv`, asdf's shims, `~/.local/bin`. |
-| `.zshrc` | interactive shells | The prompt, completions, aliases, options. Runs `brew shellenv` again and then puts asdf's shims back in front of it. |
+| `.zprofile` | login shells | Homebrew's `shellenv`, mise's shims, `~/.local/bin`. |
+| `.zshrc` | interactive shells | The prompt, completions, aliases, options. Runs `brew shellenv` again and then `mise activate`, which goes in front of it. |
 
-asdf is initialised in `.zprofile` rather than `.zshrc` deliberately. A
+mise's shims are set in `.zprofile` rather than `.zshrc` deliberately. A
 non-interactive shell, such as a git hook, a `Makefile` or an editor task,
 never reads `.zshrc`, and without the shims on `PATH` it gets the system Ruby
 instead of the pinned one, which fails in confusing ways much later.
@@ -1126,9 +1128,14 @@ together.
 `.zshrc` still has to touch `PATH`, for two reasons. `path_helper` in `.zshenv`
 moves the system directories to the front in every zsh, so `.zshrc` runs
 `brew shellenv` again to put Homebrew back ahead of them. That in turn puts
-Homebrew ahead of the shims, so the next line prepends the shims again. Without
-it, `python3` is Homebrew's copy, installed as a dependency of other formulae,
-and not the version pinned in `.tool-versions`.
+Homebrew ahead of the shims, so the next line runs `mise activate`. Without it,
+`python3` is Homebrew's copy, installed as a dependency of other formulae, and
+not the version pinned in the mise config.
+
+`mise activate` puts each runtime's own directory on the `PATH` instead of the
+shims, and changes them on `cd` into a project that has its own versions. A
+command then starts without going through a shim. It works from the prompt, so
+it is only for interactive shells. Everything else uses the shims.
 
 **Everything that touches Homebrew or the Command Line Tools is guarded.** Those
 files are written by chezmoi during the very first apply, before Homebrew and
@@ -1780,7 +1787,7 @@ commands at the top.
    `.gitattributes` containing `* text=auto eol=lf`.
 5. **Capture the package set.** `brew bundle dump --global --force`,
    then `chezmoi add ~/.Brewfile`.
-6. **Capture the runtimes.** `chezmoi add ~/.tool-versions ~/.asdfrc`
+6. **Capture the runtimes.** `chezmoi add ~/.config/mise/config.toml`
 7. **Add configs.** `chezmoi add ~/.zshrc ~/.zprofile ~/.zshenv ~/.gitconfig` …
 8. **Add `.chezmoiignore`** before anything non-dot-prefixed exists in the source
    root, or you will deploy this README to your home directory.
@@ -1800,7 +1807,7 @@ commands at the top.
 | Weekly | `topgrade` | Sweeps Homebrew, App Store, macOS, VS Code, gh extensions, and pulls this repo. |
 | Weekly, before topgrade | `chezmoi status` | Catches files changed on disk that never made it back. |
 | Monthly | `./certification/verify.sh` | The stronger audit. It proves the machine still matches the repo in outcome, not only in file contents. |
-| Per project | `asdf install` | Runtimes are project-scoped. Never on a schedule. |
+| Per project | `mise install` | Runtimes are project-scoped. Never on a schedule. |
 | When `main` has something to put on the Macs | `./certification/certify.sh` | See [Re-certify the rebuild](#re-certify-the-rebuild). |
 | After a certified run, with its commit applied on the developing Mac | `./certification/record.sh` | Tags the commit with the result and moves `stable` to it. See [Record a run and move stable](#record-a-run-and-move-stable). |
 | After `stable` moves, on each Mac that follows it | `chezmoi update` | Brings in the newly certified commits. |
@@ -1809,17 +1816,17 @@ commands at the top.
 
 ## Ownership decisions
 
-### Runtimes belong to asdf, applications belong to Homebrew
+### Runtimes belong to mise, applications belong to Homebrew
 
 The line is version sensitivity. If a project can break because a tool moved
-from 4.0.6 to 4.0.7, asdf owns it and it is pinned in `.tool-versions`. If it
+from 4.0.6 to 4.0.7, mise owns it and it is pinned in its config. If it
 cannot, as with `ripgrep`, Chrome and Warp, Homebrew owns it and topgrade may
 sweep it forward without asking.
 
 The one place this gets subtle is Node. `.Brewfile` declares
 `brew "node", link: false`. Some formulae depend on a Node being present, so it
 is installed, but leaving it unlinked keeps it off `PATH` where it would shadow
-the asdf-managed version. **If `brew bundle check` ever reports "node needs to
+the mise-managed version. **If `brew bundle check` ever reports "node needs to
 be unlinked", that shadowing has come back.** `brew unlink node` fixes it.
 
 ### VS Code extensions are in the Brewfile and in Settings Sync
@@ -1973,10 +1980,14 @@ recovery path you would only exercise under pressure.
 
 ### The one that justifies the exercise
 
+This was found when asdf managed the runtimes and read `~/.tool-versions`. mise
+has replaced it, and the same trap is there for its config file.
+
 The asdf install script had no `after_` attribute, and the fault was not
 theoretical. It **ran before chezmoi had written `~/.tool-versions`**.
-`.chezmoiscripts/` sorts before `.tool-versions`, as the table in
-[Repository layout](#two-path-traps) shows and as a controlled apply confirms.
+`.chezmoiscripts/` sorts before `.tool-versions`, as it does before the mise
+config. The table in [Repository layout](#two-path-traps) shows the order, and a
+controlled apply confirms it.
 
 So on a clean machine, `asdf install` read no configuration, found nothing to
 install, and exited zero.
@@ -1992,11 +2003,11 @@ happened to exist. It could never run again, so it could never fail again.
 
 There are two fixes, because one is not enough. The `after_` attribute makes
 the ordering correct. The check at the bottom of script 04 makes it provable.
-It reads `asdf current` and fails if any declared tool is not installed, so the
+It asks mise what is missing and fails if any declared tool is, so the
 script can no longer report success without having done anything. This is also
 why `certify.sh` runs `verify.sh` even when the bootstrap exits non-zero, and
-why `verify.sh` checks that `ruby` resolves to an asdf shim and not only that
-asdf is installed.
+why `verify.sh` checks that `ruby` resolves to a mise shim and not only that
+mise is installed.
 
 ### The raw CDN serves stale scripts
 
@@ -2042,10 +2053,10 @@ rebuild produces the same machine, for the reasons below.
 
 **Almost nothing is version-pinned.** One entry in `.Brewfile` carries a version
 in the formula name, `openssl@3`, and that is all. The others install
-whatever is current on the day. Only `.tool-versions` pins exactly, which is the
-point, because versions matter for the runtimes a project builds against, and
-not for `ripgrep`. A rebuild next month gives a working machine
-with different bytes, and that is the intended trade.
+whatever is current on the day. Only the runtimes in the mise config are pinned
+exactly, which is the point, because versions matter for the runtimes a project
+builds against, and not for `ripgrep`. A rebuild next month gives a working
+machine with different bytes, and that is the intended trade.
 
 **Parallel installs race, and which ones race is luck.** The first certified
 runs each had first-pass failures, and almost entirely different sets:
@@ -2067,9 +2078,9 @@ involved, which is the clearest evidence that packs are not the cause and
 removing them would not have helped.
 
 **The network is a dependency.** Homebrew's installer, the git clone, every
-package download and the asdf plugin clones all have to succeed. Only `brew bundle`
-retries. asdf plugins are cloned at HEAD, so plugin code itself changes between
-runs.
+package download and every runtime mise fetches all have to succeed. Only
+`brew bundle` retries. mise itself is whatever version Homebrew has that day, so
+how a runtime gets installed can change between runs.
 
 **`--from-ipsw=latest` moves.** The base image is fixed once built, because it
 is never booted and automatic updates are declined, but rebuilding it later
@@ -2240,7 +2251,7 @@ this repo is public.
   answer to the wrong hostname. Remote Login is the other, because the other
   machines drive this one over ssh.
 - **Per-project dependencies.** Gemfiles, `package.json`, project-level
-  `.tool-versions`. These belong to their repos.
+  `mise.toml` and `.tool-versions`. These belong to their repos.
 - **App Store app data.** The apps are declared; their contents are not.
 - **Signing in to Tailscale.** It needs a person and a browser. The repo
   installs the right variant and starts the daemon.
@@ -2322,20 +2333,12 @@ this repo is public.
   on the run that caught this, Docker Desktop and Chrome among them, while they
   were running. Installing what is declared is layer 1's job; upgrading is
   layer 5's. `topgrade` is how you ask for the second one.
-- **`brew bundle dump` cannot see through asdf shims.** Homebrew runs
-  subprocesses with a scrubbed `PATH` that holds `Library/Homebrew/shims/shared`,
-  `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin` and nothing else, so an asdf shim,
-  whose body is `exec asdf exec "go" "$@"`, cannot find `asdf`:
-
-  ```console
-  $ env -i PATH="$HOME/.asdf/shims:/usr/bin:/bin" ~/.asdf/shims/go version
-  /Users/james/.asdf/shims/go: line 6: exec: asdf: not found
-  ```
-
-  Homebrew Bundle can record `go` and `cargo` entries, so `dump` probes those
-  toolchains and silently records none. If you ever start relying on `go` or
-  `cargo` lines in the Brewfile, they will be missing. Nothing else in the dump
-  is affected. Formulae, casks, taps, `vscode` and `mas` are all fine.
+- **`brew bundle dump` can record Go, Cargo and npm packages.** It asks `go`,
+  `cargo` and `npm` what they have installed, with a scrubbed `PATH`. An asdf
+  shim could not find `asdf` there, and that came to fail the whole dump. A mise
+  shim is a link to the `mise` binary, so it needs nothing on the `PATH`. If a
+  `go`, `cargo` or `npm` line turns up in the dump, take it out, because those
+  belong to layer 4, or dump with `--no-go --no-cargo --no-npm`.
 - **Three provisioning scripts need sudo:** 00 (computer name), 05 (linking
   openjdk) and 06 (Power Protect's script). **Never run
   `sudo chezmoi apply`.** The scripts call `sudo` themselves for the one command

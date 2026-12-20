@@ -5,7 +5,7 @@ PATH="$HOME/bin:$PATH"
 # Q post block. Keep at the bottom of this file.
 [[ -f "${HOME}/Library/Application Support/amazon-q/shell/profile.post.bash" ]] && builtin source "${HOME}/Library/Application Support/amazon-q/shell/profile.post.bash"
 
-# Guarded: Rust arrives via asdf during provisioning, so this file is written
+# Guarded: Rust arrives via mise during provisioning, so this file is written
 # before ~/.cargo/env exists. Unguarded, it errored on every login on a machine
 # that had not finished being set up.
 [[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"

@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# Install the runtimes and tools declared in ~/.config/mise/config.toml.
+#
+# run_onchange_ keyed on the hash below, so editing the config re-runs this.
+#
+# after_ because this reads ~/.config/mise/config.toml, which chezmoi has to
+# write first. If it ran before, mise would find nothing to install and exit 0,
+# leaving the machine with no Ruby, no Node and no Go after a run that looked
+# clean. That happened here with asdf. Hence the check at the bottom: a zero
+# exit code from mise proves nothing on its own.
+#
+# mise config hash: {{ include "dot_config/mise/config.toml" | sha256sum }}
+
+set -euo pipefail
+
+eval "$(/opt/homebrew/bin/brew shellenv)"
+
+command -v mise >/dev/null 2>&1 || {
+  echo "❌ mise not on PATH. Script 02 installs it from .Brewfile." >&2
+  exit 1
+}
+
+CONFIG="$HOME/.config/mise/config.toml"
+[ -f "$CONFIG" ] || {
+  echo "❌ $CONFIG not found -- refusing to report success." >&2
+  exit 1
+}
+
+# The npm: tools need the Node that mise installs, found through its shims.
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+
+# From /, where the global config is the only one mise reads. In the home
+# directory it would also read a ~/.tool-versions left over from asdf.
+cd /
+
+echo ">> Installing runtimes and tools with mise..."
+mise install --yes
+
+# Verify the outcome, not the exit code. If mise cannot list its tools, set -e
+# stops the script here: an empty answer from a failed command is not proof.
+echo ">> Verifying..."
+missing="$(mise ls --global --missing --no-header)"
+if [ -n "$missing" ]; then
+  echo "❌ These are declared but not installed:" >&2
+  printf '%s\n' "$missing" | sed 's/^/     /' >&2
+  exit 1
+fi
+
+mise reshim
+echo ">> Everything in $CONFIG is installed."
