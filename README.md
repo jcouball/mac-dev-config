@@ -308,9 +308,8 @@ gem install rubocop
 ```
 
 These live inside the runtime mise installed, so re-pinning that runtime loses
-them. Declare an npm tool you would miss in `dot_config/mise/config.toml`
-instead, as `"npm:@github/copilot"` is. mise installs it in a directory of its
-own, where a new Node version does not touch it.
+them. A tool you want on the whole machine belongs in `.Brewfile` instead, as
+Copilot's `copilot-cli` cask does.
 
 A Python tool goes in with `uv`, not with `pip`:
 
@@ -937,7 +936,7 @@ emergency.
 | 0 | git + gh | **Transport.** If a setting exists only on the machine and not here, it is not managed and will be lost. |
 | 1 | chezmoi | **Declaration and orchestrator.** Config file contents, and the manifest of what should be installed. Its scripts call the layers below; it installs nothing itself. |
 | 2 | Homebrew (+ `mas`) | **Applications and stable CLI tools.** Formulae, casks, VS Code extensions and App Store apps, all from `.Brewfile`. |
-| 3 | mise | **The five runtimes.** go, node, python, ruby and rust, pinned exactly in `.config/mise/config.toml` and never swept. Also the npm tools declared there, which are. |
+| 3 | mise | **The five runtimes.** go, node, python, ruby and rust, pinned exactly in `.config/mise/config.toml` and never swept. |
 | 4 | npm · gem · cargo · pip | **Libraries and runtime-scoped tools.** Subordinate to layer 3. Re-pin a runtime and these go with it. |
 | 5 | topgrade | **Owns nothing.** Dispatches layers 2 and 4 plus macOS updates, VS Code, gh extensions and chezmoi. |
 
@@ -974,7 +973,6 @@ declared.
 | App Store app | `mas`, via Homebrew | `dot_Brewfile` (`mas` lines) |
 | VS Code extension | Homebrew | `dot_Brewfile` (`vscode` lines) |
 | Language runtime, version matters | mise | `dot_config/mise/config.toml` |
-| npm tool that should outlive a Node version | mise | `dot_config/mise/config.toml` (`npm:` lines) |
 | Library inside a runtime | npm / gem / cargo | nowhere; it goes with the runtime |
 | Config file contents | chezmoi | the `dot_*` file itself |
 
@@ -999,7 +997,8 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .github/workflows/continuous_integration.yml   runs the check on every pull request
 
 dot_Brewfile                       84 formulae, 40 casks, 49 extensions, 14 App Store apps
-dot_config/mise/config.toml        the five pinned runtimes, and npm tools
+dot_config/mise/config.toml        the five pinned runtimes
+.chezmoiremove                     files chezmoi deletes: ones this repo used to manage
 
 dot_zshenv                         always sourced: JAVA_HOME, path_helper; Homebrew, mise's shims, ~/.local/bin when not a login shell
 dot_zprofile                       login shells: Homebrew, mise's shims, ~/.local/bin
@@ -1013,7 +1012,7 @@ dot_gitignore / dot_gitignore_global
 private_dot_ssh/private_config     SSH config; the private keys are not managed
 private_dot_ssh/private_authorized_keys.tmpl   the public key that opens this Mac
 dot_config/topgrade.toml           update policy
-dot_homebrew/brew.env              HOMEBREW_NO_ANALYTICS
+dot_homebrew/brew.env              HOMEBREW_NO_ANALYTICS; dumps leave out Go, Cargo and npm
 dot_pip/pip.conf
 dot_pip/pip.conf.external          a second copy of pip.conf
 dot_config/The Clock(Neuromancer) backup.tclk   a settings backup from The Clock on Neuromancer
@@ -1823,6 +1822,12 @@ from 4.0.6 to 4.0.7, mise owns it and it is pinned in its config. If it
 cannot, as with `ripgrep`, Chrome and Warp, Homebrew owns it and topgrade may
 sweep it forward without asking.
 
+Command-line tools follow the same line. shellcheck, lychee and actionlint come
+from Homebrew, where the newest release is what the static check runs, even
+though rama and sophon get them from mise. Ubuntu's packages lag and Windows has
+no Homebrew. A project that needs a particular version of a tool pins it in its
+own `mise.toml`, and mise installs it for that project.
+
 The one place this gets subtle is Node. `.Brewfile` declares
 `brew "node", link: false`. Some formulae depend on a Node being present, so it
 is installed, but leaving it unlinked keeps it off `PATH` where it would shadow
@@ -2333,12 +2338,14 @@ this repo is public.
   on the run that caught this, Docker Desktop and Chrome among them, while they
   were running. Installing what is declared is layer 1's job; upgrading is
   layer 5's. `topgrade` is how you ask for the second one.
-- **`brew bundle dump` can record Go, Cargo and npm packages.** It asks `go`,
-  `cargo` and `npm` what they have installed, with a scrubbed `PATH`. An asdf
-  shim could not find `asdf` there, and that came to fail the whole dump. A mise
-  shim is a link to the `mise` binary, so it needs nothing on the `PATH`. If a
-  `go`, `cargo` or `npm` line turns up in the dump, take it out, because those
-  belong to layer 4, or dump with `--no-go --no-cargo --no-npm`.
+- **`brew bundle dump` leaves out Go, Cargo and npm packages**, because
+  `~/.homebrew/brew.env` sets `HOMEBREW_BUNDLE_DUMP_NO_GO`, `_NO_CARGO` and
+  `_NO_NPM`. Those belong to layer 4. Without the settings a dump records the
+  `go` and `gofmt` commands themselves as Go packages, because mise sets `GOBIN`
+  to the directory they are in, and asking `cargo` makes mise check Rust again,
+  which takes about ten seconds. Under asdf the dump failed outright: Homebrew
+  runs those tools with a scrubbed `PATH`, and an asdf shim could not find
+  `asdf` there.
 - **Three provisioning scripts need sudo:** 00 (computer name), 05 (linking
   openjdk) and 06 (Power Protect's script). **Never run
   `sudo chezmoi apply`.** The scripts call `sudo` themselves for the one command

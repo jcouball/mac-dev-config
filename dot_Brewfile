@@ -15,8 +15,6 @@ brew "shellcheck"
 brew "actionlint"
 # Open-source formatting library for C++
 brew "fmt"
-# Polyglot runtime manager (asdf rust clone)
-brew "mise"
 # Automatic configure script builder
 brew "autoconf"
 # Tool for generating GNU Standards-compliant Makefiles
@@ -129,6 +127,8 @@ brew "markdownlint-cli"
 brew "mas"
 # High Performance, Kubernetes Native Object Storage
 brew "minio"
+# Polyglot runtime manager (asdf rust clone)
+brew "mise"
 # Jq-like command-line tool for markdown processing
 brew "mq"
 # HTTP/2 C Library

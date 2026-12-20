@@ -1,12 +1,13 @@
-# Global mise configuration: the language runtimes, and the npm tools that
-# should outlive a change of Node version.
+# Global mise configuration: the language runtimes.
 #
 # The versions are here and not in ~/.tool-versions because mise reads that file
 # only in the home directory and below it. Anywhere else, such as a job launchd
 # starts in /, every shim would find no version.
 #
-# Command-line tools belong in .Brewfile. Script 04 runs `mise install` whenever
-# this file changes.
+# Only what a project might need at a particular version belongs here. A tool
+# installed once for the whole machine, where the newest version is fine, belongs
+# in .Brewfile, as Copilot's copilot-cli cask does. Script 04 runs `mise install`
+# whenever this file changes.
 
 [tools]
 # Pinned to exact versions. A project that needs a different version sets it in
@@ -16,7 +17,3 @@ node = "26.12.1"
 python = "3.15.0"
 ruby = "4.0.9"
 rust = "1.99.1"
-
-# npm packages, installed with the Node above, each in a directory of its own.
-# `latest` means `mise upgrade`, and so topgrade, moves them forward.
-"npm:@github/copilot" = "latest"

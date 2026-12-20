@@ -1,0 +1,7 @@
+# Targets chezmoi deletes on apply: files this repo used to manage and now must
+# not exist.
+#
+# mise still reads ~/.default-npm-packages, a setting it has deprecated, and
+# installs what it lists into every new Node. The file named Copilot, which the
+# copilot-cli cask in .Brewfile already provides.
+.default-npm-packages
