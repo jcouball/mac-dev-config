@@ -9,7 +9,7 @@ only = [
     "brew_cask",
     "mas",
     "system",
-    "mise", # tools set to "latest" in ~/.config/mise/config.toml; pinned runtimes stay put
+    "mise", # updates mise's plugins; the pinned runtimes stay put
     "shell",
     "vscode",
     "chezmoi",
