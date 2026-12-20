@@ -1,17 +1,20 @@
 #!/bin/sh
 #
 # Remove Homebrew's quarantine flag from the command-line tools that come as
-# casks: jactionlint and goreleaser.
+# casks: arbitre and goreleaser.
 #
 # Homebrew quarantines every cask it installs, and an upgrade is a new
 # download with a new flag. macOS then asks, at the desktop, before the tool's
-# first run: '"jactionlint" is an app downloaded from the Internet. Are you
-# sure you want to open it?' A run from an ssh session has no desktop to ask
-# at, so the kernel kills it (exit 137, and "ASP: Security policy would not
-# allow process" in the log) until someone answers the dialog. Seen on cortex
-# on 2026-12-11, for both tools. Homebrew removed `--no-quarantine` in
-# version 6, so the flag has to be cleared after the fact. The go-task cask
-# clears its own flag when it installs, which is why `task` is not here.
+# first run, naming the tool. For goreleaser the dialog reads '"goreleaser" is
+# an app downloaded from the Internet. Are you sure you want to open it?' The
+# dialog for arbitre is the same under its own name. A run from an ssh session
+# has no desktop to ask at, so the kernel kills it (exit 137, and "ASP:
+# Security policy would not allow process" in the log) until someone answers
+# the dialog. Seen on cortex
+# on 2026-12-11, for goreleaser and for jactionlint, the name arbitre had
+# before version 3. Homebrew removed `--no-quarantine` in version 6, so the
+# flag has to be cleared after the fact. The go-task cask clears its own flag
+# when it installs, which is why `task` is not here.
 #
 # Called from two places, so both install paths are covered: script 02 after
 # `brew bundle`, and topgrade's post_commands after a cask upgrade.
@@ -41,7 +44,7 @@
 caskroom="${CASK_TOOL_QUARANTINE_CASKROOM:-/opt/homebrew/Caskroom}"
 
 # Each line: the cask, its command, and the team that signs it.
-tools='jactionlint jactionlint 4993Y37DX6
+tools='arbitre arbitre 4993Y37DX6
 goreleaser goreleaser SRV7USCUUN'
 
 status=0
