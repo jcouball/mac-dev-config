@@ -9,7 +9,10 @@ only = [
     "brew_cask",
     "mas",
     "system",
-    "mise", # updates mise's plugins; the pinned runtimes stay put
+    # Runs `mise plugins update` and `mise upgrade`. The upgrade moves a tool
+    # set to "latest" and leaves an exact pin alone, and every runtime in
+    # ~/.config/mise/config.toml is pinned exactly, so it moves nothing here.
+    "mise",
     "shell",
     "vscode",
     "chezmoi",
