@@ -20,7 +20,7 @@ they are cloned into. Issues that span more than one of them are filed there.
 | | cortex: Apple M4, macOS Golden Gate 27.2.1 |
 | Shell | zsh + powerlevel10k |
 | Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10 and on trial, as [Rex](#rex) says) |
-| Package manager | Homebrew: 84 formulae, 40 casks, 49 VS Code extensions, 14 App Store apps |
+| Package manager | Homebrew: formulae, casks, VS Code extensions and App Store apps |
 | Runtimes | mise, 5 runtimes |
 | Rebuild | certified on a clean VM, except the App Store layer; each run is a `certified/` tag |
 
@@ -997,7 +997,7 @@ sshd-mac.conf                      sshd settings; script 07 installs it (ignored
 .github/static-check.tests.sh      its tests: a mistake of each kind makes it fail
 .github/workflows/continuous_integration.yml   runs the check on every pull request
 
-dot_Brewfile                       84 formulae, 40 casks, 49 extensions, 14 App Store apps
+dot_Brewfile                       the formulae, casks, VS Code extensions and App Store apps
 dot_config/mise/config.toml        the five pinned runtimes
 .chezmoiremove                     files chezmoi deletes: ones this repo used to manage
 
