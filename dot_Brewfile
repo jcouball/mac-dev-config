@@ -5,7 +5,6 @@ tap "goreleaser/tap"
 tap "hashicorp/tap"
 tap "jcouball/tap"
 tap "jdx/arbitre", "https://github.com/jdx/arbitre"
-tap "minio/stable"
 tap "noahgorstein/tap"
 tap "openai/tools", trusted: true
 tap "romkatv/powerlevel10k"
@@ -125,8 +124,6 @@ brew "node", link: false
 brew "markdownlint-cli"
 # Mac App Store command-line interface
 brew "mas"
-# High Performance, Kubernetes Native Object Storage
-brew "minio"
 # Polyglot runtime manager (asdf rust clone)
 brew "mise"
 # Jq-like command-line tool for markdown processing
