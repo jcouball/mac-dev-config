@@ -257,15 +257,36 @@ Casks cannot be pinned. For those, exclude them from topgrade instead.
 
 ### Layer 3 — language runtimes
 
+These playbooks are this repo's steps around mise: which file changes, and how
+the change gets back to the repo. The mise commands themselves, with what each
+option is for, are in the [mise cheat sheet](https://github.com/jcouball/dev-config/blob/main/mise.md),
+which every machine shares.
+
 #### Upgrade a language version
 
+To move every runtime to its newest release:
+
 ```bash
-mise use -g ruby@4.0.10
+mise upgrade --bump --dry-run    # prints what would change
+mise upgrade --bump
 chezmoi re-add ~/.config/mise/config.toml
 # then commit it on a branch and open a pull request: see "Main and stable"
 ```
 
-`mise use -g` installs the version and rewrites `~/.config/mise/config.toml`, so
+`--bump` is required. Every runtime is pinned to an exact version, and without
+the flag `mise upgrade` leaves an exact pin alone, so it does nothing here. The
+cheat sheet's
+[Upgrade the pinned runtimes](https://github.com/jcouball/dev-config/blob/main/mise.md#upgrade-the-pinned-runtimes)
+has the other options.
+
+To move one runtime, or to choose the version:
+
+```bash
+mise use -g ruby@4.0.10
+chezmoi re-add ~/.config/mise/config.toml
+```
+
+Both commands install the version and rewrite `~/.config/mise/config.toml`, so
 that file must go back to the repo. It is the declaration a rebuild replays.
 Editing the version in `dot_config/mise/config.toml` and running `chezmoi apply`
 does the same from the source side.
