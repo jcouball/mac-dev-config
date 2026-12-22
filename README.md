@@ -613,6 +613,12 @@ Without a log, failures have to be inferred from wreckage. The bootstrap log
 ends with the commit and the tree the VM built, and a copy of the `verify.sh`
 that checked the VM is kept beside the logs.
 
+Each line of output in a transcript starts with the time it arrived. The run
+ends with a table of the time each step took and its share of the total, which
+is in the bootstrap log too. `brew bundle` is one step in it. It prints the
+"Installing" lines first and is then silent for many minutes, so the last
+package it names is not the slow one.
+
 **What needs a run before it reaches `stable`:** anything a rebuild runs or
 reads. That is a provisioning script, `.Brewfile`, the mise config,
 `.chezmoi.toml.tmpl`, `.chezmoiignore`, a managed config file, and `verify.sh`.
