@@ -266,6 +266,9 @@ fi
 
 mkdir -p "$LOG_DIR"
 
+# Bash counts SECONDS up by itself. The run's times are counted from here.
+SECONDS=0
+
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BOOTSTRAP_LOG="$LOG_DIR/bootstrap-$STAMP$LOG_SUFFIX.log"
 VERIFY_LOG="$LOG_DIR/verify-$STAMP$LOG_SUFFIX.log"
@@ -310,6 +313,75 @@ guest() {
   ssh -i "$CERT_SSH_KEY" -o StrictHostKeyChecking=no \
       -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes \
       -o LogLevel=ERROR "$CERT_USER@$IP" "$@"
+}
+
+# Put the time at the start of each line, as the line arrives. $1 names the
+# step, for a first line that says when it began.
+#
+# The time is this Mac's, not the guest's, and is when the line arrived, not
+# when its work began: `brew bundle` names every package first, is silent while
+# it downloads them, and then prints the rest at once.
+#
+# The VERIFY-COMPLETE line is passed on as it is. It is a record for this script
+# and record.sh to read, and both look for it at the start of a line.
+#
+# perl, because bash 3.2 cannot format a time without starting `date` for every
+# line. $| is set so that each line is written at once.
+stamp() {
+  # shellcheck disable=SC2016  # The variables are perl's.
+  /usr/bin/perl -MPOSIX=strftime -e '
+    $| = 1;
+    sub now { strftime("%H:%M:%S", localtime) }
+    print now(), " -- $ARGV[0] started\n";
+    while (defined(my $line = <STDIN>)) {
+      print now(), " " unless $line =~ /^VERIFY-COMPLETE /;
+      print $line;
+    }
+  ' "$1"
+}
+
+# The run's time and each step's share of it, from the times in the bootstrap
+# log. Arguments: the log, then in seconds the time before the bootstrap, the
+# time verify.sh took, and the total.
+#
+# Each ">> " line a provisioning script prints starts a step, which lasts until
+# the next one, so a new script needs nothing added here. What comes before the
+# first is Homebrew's installer, chezmoi and the clone. Steps under 5 seconds
+# are left to the last row, with the time between the parts of the run.
+#
+# Every row is indented, so record.sh cannot take one for a line it looks for.
+time_summary() {
+  awk -v before="$2" -v verify="$3" -v total="$4" '
+    function row(seconds, name) {
+      printf "  %3d:%02d  %3d%%  %s\n", int(seconds / 60), seconds % 60, \
+        (total > 0 ? 100 * seconds / total + 0.5 : 0), name
+    }
+    function finish(now) {
+      if (step != "" && now - began >= 5) { row(now - began, step); listed += now - began }
+    }
+    BEGIN {
+      print "== Time taken =="
+      row(before, "Create and boot the VM")
+      listed = before + verify
+    }
+    /^== What this run built ==$/ { exit }
+    /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9] / {
+      now = substr($0, 1, 2) * 3600 + substr($0, 4, 2) * 60 + substr($0, 7, 2) + days * 86400
+      # Past midnight. A clock set back by a second or two is not that.
+      if (now < last - 43200) { days++; now += 86400 }
+      if (now < last) now = last
+      last = now
+      text = substr($0, 10)
+      if (step == "") { step = "Install Homebrew and chezmoi, clone the repo"; began = now }
+      if (index(text, ">> ") == 1) { finish(now); step = substr(text, 4); began = now }
+    }
+    END {
+      finish(last)
+      row(verify, "Verify")
+      row(total > listed ? total - listed : 0, "Everything else")
+      row(total, "Total")
+    }
+  ' "$1"
 }
 
 # --- Clone and boot --------------------------------------------------------
@@ -396,11 +468,15 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 brew install chezmoi
 chezmoi init --apply '"$BRANCH_OPTION"'--promptString "Computer name='"$CERT_VM"'" '"$REPO"
 
-  if guest "$BOOTSTRAP" 2>&1 | tee "$BOOTSTRAP_LOG"; then
+  BEFORE_BOOTSTRAP=$SECONDS
+  if guest "$BOOTSTRAP" 2>&1 | stamp "Bootstrap" | tee "$BOOTSTRAP_LOG"; then
+    BOOTSTRAP_END="$(date +%H:%M:%S) -- Bootstrap ended, exit 0"
     log "Bootstrap exited 0."
   else
+    BOOTSTRAP_END="$(date +%H:%M:%S) -- Bootstrap ended, exit non-zero"
     warn "Bootstrap exited non-zero. Verifying anyway -- the exit code is not the point."
   fi
+  note "$BOOTSTRAP_END"
 
   # Name what was built. The commit GitHub gave before the boot is only what
   # the VM was expected to clone: a push during the Homebrew install changes
@@ -457,10 +533,12 @@ scp -q -i "$CERT_SSH_KEY" -o StrictHostKeyChecking=no \
 # set +e: the pipeline is expected to fail when verification fails, and with
 # `set -e` plus pipefail that would abort the script here -- silently, before it
 # could report anything.
+BEFORE_VERIFY=$SECONDS
 set +e
-guest "SKIP_MAS=1 bash /tmp/verify.sh" 2>&1 | tee "$VERIFY_LOG"
+guest "SKIP_MAS=1 bash /tmp/verify.sh" 2>&1 | stamp "Verify" | tee "$VERIFY_LOG"
 VERIFY_STATUS=${PIPESTATUS[0]}
 set -e
+VERIFY_SECONDS=$((SECONDS - BEFORE_VERIFY))
 
 # Never trust a zero exit on its own. verify.sh prints its completion record as
 # the last thing it does, so the last line of the log has to be that record,
@@ -508,6 +586,14 @@ elif [ "$VERIFY_STATUS" -eq 0 ]; then
 else
   printf '\033[31m❌ NOT CERTIFIED\033[0m -- see %s\n' "$VERIFY_LOG"
   [ -z "$COMMIT_PROBLEM" ] || printf '   %s\n' "$COMMIT_PROBLEM"
+fi
+
+# Where the time went, on the terminal and in the bootstrap log. A summary that
+# cannot be made does not change the verdict.
+if [ "$VERIFY_ONLY" -eq 0 ]; then
+  note ""
+  note "$(time_summary "$BOOTSTRAP_LOG" "$BEFORE_BOOTSTRAP" "$VERIFY_SECONDS" "$SECONDS" || true)"
+  note ""
 fi
 
 # The verdict and the name of the verify log, written to the end of the
