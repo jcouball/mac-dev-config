@@ -10,8 +10,6 @@ tap "openai/tools", trusted: true
 tap "romkatv/powerlevel10k"
 # Static analysis and lint tool, for (ba)sh scripts
 brew "shellcheck"
-# Static checker for GitHub Actions workflow files
-brew "actionlint"
 # Open-source formatting library for C++
 brew "fmt"
 # Automatic configure script builder

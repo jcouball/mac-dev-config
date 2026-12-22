@@ -216,8 +216,7 @@ records the trust under that URL
 (`https://github.com/jdx/arbitre/arbitre` in `trust.json`), and a dump
 does not match it to the cask, so it writes
 `cask "jdx/arbitre/arbitre"` alone. Put `, trusted: true` back before
-`chezmoi re-add`. arbitre is a fork of actionlint, installed beside
-`brew "actionlint"`, and its command is `arbitre`. Before version 3 it was
+`chezmoi re-add`. arbitre is a fork of actionlint. Before version 3 it was
 called jactionlint.
 
 #### Uninstall an application
@@ -1844,7 +1843,7 @@ from 4.0.6 to 4.0.7, mise owns it and it is pinned in its config. If it
 cannot, as with `ripgrep`, Chrome and Warp, Homebrew owns it and topgrade may
 sweep it forward without asking.
 
-Command-line tools follow the same line. shellcheck, lychee and actionlint come
+Command-line tools follow the same line. shellcheck, lychee and arbitre come
 from Homebrew, where the newest release is what the static check runs, even
 though rama and sophon get them from mise. Ubuntu's packages lag and Windows has
 no Homebrew. A project that needs a particular version of a tool pins it in its
