@@ -102,6 +102,42 @@ else
   export HOMEBREW_BUNDLE_CASK_SKIP="tailscale-app"
 fi
 
+# Run a command as root, for a check that can only be made as root.
+#
+# Prints the command's output and returns its status, with one exception: it
+# returns $ROOT_READ_ASKED, and prints nothing, when sudo would not run the
+# command without asking for a password. The caller turns that into a warning,
+# because it is a check that was not made, not a check that failed.
+#
+# The commands are the ones in sudoers-verify-reads, which script 11 installs
+# so that they need no password. Each has to be written here as it is there,
+# full path and arguments: the rule allows nothing else. Where the rule is
+# missing, `sudo -v` beforehand has the same effect for a few minutes.
+#
+# "Asked for a password" is read from sudo's own message and from nothing
+# else: "a password is required" from sudo, "interactive authentication is
+# required" from sudo-rs. LC_ALL=C keeps the message in English. Anything else
+# sudo says is passed on and the status is the failure it was. A command that
+# itself exits with $ROOT_READ_ASKED is reported as a plain failure.
+#
+# --no-cache, given first, makes sudo ignore a password typed earlier in the
+# session. The answer then says what the rule allows, not what `sudo -v` did.
+ROOT_READ_ASKED=75
+root_read() {
+  local err status flags=(-n)
+  if [ "${1:-}" = "--no-cache" ]; then
+    flags=(-n -k)
+    shift
+  fi
+  { err="$({ LC_ALL=C sudo "${flags[@]}" "$@" 1>&3; } 2>&1)"; status=$?; } 3>&1
+  if grep -qE '^sudo: (a password is required|interactive authentication is required)' <<<"$err"; then
+    return "$ROOT_READ_ASKED"
+  fi
+  grep '^sudo: ' <<<"$err" >&2 || true
+  [ "$status" -ne "$ROOT_READ_ASKED" ] || return 1
+  return "$status"
+}
+
 # --- Foundations -----------------------------------------------------------
 
 section "Foundations"
@@ -679,12 +715,38 @@ else
   bad "$sshd_dropin is missing or differs from sshd-mac.conf" "script 07 installs it"
 fi
 
+# The rule that lets the root reads here run without a password. It is read
+# back through the rule itself: the installed file is closed to the account,
+# and the rule's last line allows this one read. --no-cache, so that a
+# password typed earlier does not stand in for the rule.
+sudo_rule=/etc/sudoers.d/verify-reads
+if [ ! -r "$SRC/sudoers-verify-reads" ]; then
+  bad "sudoers-verify-reads not found" "$SRC/sudoers-verify-reads"
+else
+  rule_status=0
+  rule_installed="$(root_read --no-cache /bin/cat "$sudo_rule")" || rule_status=$?
+  rule_expected="$(sed "s/@ACCOUNT@/$(id -un)/g" "$SRC/sudoers-verify-reads")"
+  if [ "$rule_status" -eq "$ROOT_READ_ASKED" ]; then
+    caution "$sudo_rule not read" "sudo asked for a password, so the rule is missing or is not the repo's: script 11 installs it"
+  elif [ "$rule_status" -ne 0 ]; then
+    bad "$sudo_rule is missing" "script 11 installs it"
+  elif [ "$rule_installed" != "$rule_expected" ]; then
+    bad "$sudo_rule differs from sudoers-verify-reads" "script 11 installs it"
+  elif [ "$(/usr/bin/stat -f '%u %Lp' "$sudo_rule" 2>/dev/null)" != "0 440" ]; then
+    bad "$sudo_rule is not root's with mode 440" "$(/usr/bin/stat -f 'owner %Su, mode %Lp' "$sudo_rule" 2>/dev/null): script 11 installs it"
+  else
+    ok "$sudo_rule matches sudoers-verify-reads, and is root's"
+  fi
+fi
+
 # What sshd will do, not what the file says: another drop-in could set a
 # keyword first. sshd -T reads the host keys, so it needs root. Lowercased
 # before comparing, because which case sshd prints its keywords in depends on
 # the version.
-if sudo -n true 2>/dev/null; then
-  effective="$(sudo /usr/sbin/sshd -T -C "user=$(id -un),host=client,addr=192.168.0.2" 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+sshd_status=0
+sshd_settings="$(root_read /usr/sbin/sshd -T -C "user=$(id -un),host=client,addr=192.168.0.2")" || sshd_status=$?
+if [ "$sshd_status" -ne "$ROOT_READ_ASKED" ]; then
+  effective="$(tr '[:upper:]' '[:lower:]' <<<"$sshd_settings")"
   wrong=""
   for want in \
     'authenticationmethods publickey' \
@@ -709,7 +771,7 @@ if sudo -n true 2>/dev/null; then
     bad "sshd's effective settings are missing:$wrong"
   fi
 else
-  caution "sshd's effective settings not read" "they need root: run 'sudo -v' and then this script again"
+  caution "sshd's effective settings not read" "sudo asked for a password: script 11 installs the rule that lets this run without one, or run 'sudo -v' first"
 fi
 
 # launchd has the service only while Remote Login is on.

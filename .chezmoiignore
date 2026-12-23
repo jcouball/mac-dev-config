@@ -13,3 +13,4 @@ CLAUDE.md
 LICENSE.txt
 README.md
 sshd-mac.conf
+sudoers-verify-reads
