@@ -715,6 +715,19 @@ else
   bad "$sshd_dropin is missing or differs from sshd-mac.conf" "script 07 installs it"
 fi
 
+# Power Protect's own sudoers file, where it is installed. Its package writes
+# the file with mode 644, which sudo reads but `visudo -c` fails on, and
+# script 06 sets it to 440. Only its mode is checked: whether Power Protect is
+# installed at all is script 06's business.
+power_protect_rule=/etc/sudoers.d/amphetamine_PowerProtect
+if [ -f "$power_protect_rule" ]; then
+  if [ "$(/usr/bin/stat -f '%u %Lp' "$power_protect_rule" 2>/dev/null)" = "0 440" ]; then
+    ok "$power_protect_rule is root's, with mode 440"
+  else
+    bad "$power_protect_rule is not root's with mode 440" "$(/usr/bin/stat -f 'owner %Su, mode %Lp' "$power_protect_rule" 2>/dev/null): script 06 sets it"
+  fi
+fi
+
 # The rule that lets the root reads here run without a password. It is read
 # back through the rule itself: the installed file is closed to the account,
 # and the rule's last line allows this one read. --no-cache, so that a
