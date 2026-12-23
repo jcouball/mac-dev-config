@@ -70,6 +70,7 @@ they are cloned into. Issues that span more than one of them are filed there.
   - [Remote access over SSH](#remote-access-over-ssh): key-only logins from the
     LAN and the tailnet
     - [After a restart](#after-a-restart)
+    - [The sudo rule for verify.sh](#the-sudo-rule-for-verifysh)
     - [Tailscale](#tailscale)
     - [Rex](#rex)
     - [Full Disk Access in a Rex terminal](#full-disk-access-in-a-rex-terminal)
@@ -1005,6 +1006,7 @@ declared.
 README.md                          this document (ignored, not deployed)
 LICENSE.txt                        MIT (ignored)
 sshd-mac.conf                      sshd settings; script 07 installs it (ignored)
+sudoers-verify-reads               the sudo rule for verify.sh; script 11 installs it (ignored)
 .chezmoi.toml.tmpl                 asks the machine's name once, at init
 .chezmoiignore                     keeps the ignored files out of the home directory
 .gitattributes                     * text=auto eol=lf
@@ -1056,6 +1058,7 @@ dot_claude/skills/rex/SKILL.md     Claude Code: the Rex skill, which asks the in
   run_after_08_git_hooks_path.sh.tmpl                              points the source's git at .githooks
   run_after_09_tailscale_daemon.sh                                 the Tailscale daemon, on a Mac with no battery
   run_after_10_install_rex.sh                                      Rex, from its publisher's disk image, when it is missing; its settings, on every apply
+  run_onchange_after_11_verify_sudo_rule.sh.tmpl                   the sudo rule that lets verify.sh read sshd's settings with no password
   run_after_99_brew_bundle_check.sh                                fails the apply if a .Brewfile entry is missing
 
 certification/
@@ -1070,8 +1073,9 @@ certification/
 ### Two path traps
 
 **Anything in the source root without a leading dot becomes a target.**
-`README.md`, `LICENSE.txt`, `sshd-mac.conf` and `certification/` would all be
-written into the home directory; all four are in `.chezmoiignore`. This is not
+`README.md`, `LICENSE.txt`, `sshd-mac.conf`, `sudoers-verify-reads` and
+`certification/` would all be written into the home directory; all five are in
+`.chezmoiignore`. This is not
 hypothetical. `README.md` was missing from that list for a long time, and
 `~/README.md` was a copy of this file without anyone noticing. Dot-prefixed
 source entries are ignored by chezmoi automatically, which is why real
@@ -1308,6 +1312,61 @@ This is also how to reach cortex after a power cut. It is set to start up when
 power returns ("Start up automatically after a power failure" in System
 Settings > Energy; `pmset -g` shows `autorestart 1`). That setting was made by
 hand and nothing in this repo sets it. Once it has started, unlock it as above.
+
+### The sudo rule for verify.sh
+
+sudo asks for the account's password, with one exception.
+[sudoers-verify-reads](sudoers-verify-reads) is installed as
+`/etc/sudoers.d/verify-reads`, and lets the account run two commands as root
+without one:
+
+| Command | What `verify.sh` reads with it |
+| --- | --- |
+| `sshd -T -C user=<account>,host=client,addr=192.168.0.2` | The settings sshd will apply to a login, whatever the files say |
+| `cat /etc/sudoers.d/verify-reads` | The rule itself, to compare with the repo's |
+
+They are there so that the full check can be made by something with no
+terminal to type a password at: an agent, or `record.sh` run by one. Before the
+rule, the sshd check was a warning in such a session, and `record.sh` refuses
+a run with a warning. So `verify.sh` and `record.sh` ask for no password.
+Where the rule is not answering, `record.sh` says so and asks as it used to.
+
+**Each command changes nothing and prints settings, not secrets.** `sshd -T`
+reads the host keys to start, which is why it needs root, and prints none of
+them.
+
+**The arguments are fixed.** sudo runs each command with exactly the arguments
+in the file. `sshd -T` with any other option asks for the password. A rule
+that named `sshd` alone would let the account run `sshd -f <file>` as root,
+which reads a file of the caller's choosing.
+
+**Nothing else changes.** Every other sudo command asks for the password,
+`chezmoi apply` and `chezmoi update` included, whenever a script that needs
+root runs. A rule wide enough to cover what those scripts do would be root
+without a password for anything running as the account.
+[dev-config issue 18](https://github.com/jcouball/dev-config/issues/18) looks
+at a way to do that safely.
+
+**Installing it cannot leave sudo broken.** A sudoers file that does not parse
+can stop sudo working, and then nothing run through sudo could remove it. So
+script 11 does the whole install in one root shell: it writes the file under a
+name sudo does not read, has `visudo -c` accept it, moves it into place in one
+step, and has `visudo -c` accept the whole configuration. If that last check
+fails, the same shell puts back what was there before.
+
+**`verify.sh` reads the installed file back** and compares it with the repo's,
+ignoring any password typed earlier in the session, so a pass means the rule
+itself answered. It also checks that the file is root's, with mode 440.
+
+**If the rule goes missing,** `verify.sh` fails its check and `record.sh` asks
+for the password. `chezmoi apply` alone does not put it back, because script
+11 runs again only when the rule's text changes. Clear its record first:
+
+```bash
+chezmoi state delete --bucket=entryState \
+  --key="$HOME/.chezmoiscripts/11_verify_sudo_rule.sh"
+sudo -v && chezmoi apply
+```
 
 ### Tailscale
 
