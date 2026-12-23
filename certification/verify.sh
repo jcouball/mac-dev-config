@@ -279,9 +279,9 @@ else
   bad "~/.Brewfile missing -- cannot check packages"
 fi
 
-# The command-line tools that come as casks. A WARN, not a FAIL, as for Warp
-# below: the tool is installed, and one command clears the flag. While it is
-# flagged, a run from an ssh session is killed. Seen when the cask was
+# The command-line tools that come as casks. A WARN, not a FAIL: the tool is
+# installed, and one command clears the flag. While it is flagged, a run from
+# an ssh session is killed. Seen when the cask was
 # installed or upgraded outside script 02 and topgrade, or when
 # clear-cask-tool-quarantine left the flag because a signature check failed.
 for cask_tool in arbitre goreleaser; do
@@ -548,29 +548,6 @@ fi
 # --- Terminal --------------------------------------------------------------
 
 section "Terminal"
-
-if [ -d "/Applications/Warp.app" ]; then
-  ok "Warp installed"
-  # A WARN, not a FAIL: Warp is installed, and one command clears the flag.
-  # Seen when Warp was installed or upgraded outside script 02 and topgrade,
-  # when Homebrew does not manage this copy, or when one of those hooks broke.
-  # Report it rather than clear it here, so a broken hook shows up. Every file
-  # in the bundle is checked, since Homebrew flags them all. find's exit status
-  # is checked as well as what it prints, as in clear-warp-quarantine: a
-  # directory it cannot read would otherwise pass as "not quarantined".
-  if ! flagged="$(find /Applications/Warp.app -xattrname com.apple.quarantine -print -quit)"; then
-    caution "Could not check Warp for the quarantine flag" "find failed; see the errors above"
-  elif [ -n "$flagged" ]; then
-    caution "Warp is still quarantined" "run ~/.local/bin/clear-warp-quarantine"
-  else
-    ok "Warp not quarantined"
-  fi
-else
-  bad "Warp not installed" "declared as a cask in .Brewfile"
-fi
-
-# This repo does not manage Warp's settings, so there is nothing to verify
-# beyond the app being present -- see "Deliberately not managed".
 
 # Rex. Script 10 installs the app, and checks it first because nothing else
 # does: curl does not quarantine a download, so Gatekeeper never looks at the

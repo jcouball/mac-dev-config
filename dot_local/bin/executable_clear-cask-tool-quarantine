@@ -36,8 +36,10 @@
 #
 # /bin/sh, not whatever $SHELL is: topgrade runs post_commands with `$SHELL -c`.
 #
-# /usr/bin/xattr by its full path, not whatever `xattr` is on the PATH:
-# clear-warp-quarantine says why.
+# /usr/bin/xattr by its full path, not whatever `xattr` is on the PATH. The
+# Python package of the same name installs its own `xattr`, and a Python from a
+# version manager puts it ahead of /usr/bin. With asdf, that was a shim that
+# failed under any Python version without the package.
 
 # Where Homebrew keeps casks. The variable is for tests, which point it at a
 # directory of stand-ins.

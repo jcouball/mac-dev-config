@@ -5,3 +5,7 @@
 # installs what it lists into every new Node. The file named Copilot, which the
 # copilot-cli cask in .Brewfile already provides.
 .default-npm-packages
+
+# The script that cleared Homebrew's quarantine flag from Warp. Warp is no
+# longer installed here, and nothing calls the script.
+.local/bin/clear-warp-quarantine

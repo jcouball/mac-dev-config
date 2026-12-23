@@ -109,19 +109,17 @@ BUNDLE="$HOME/.local/bin/brew-bundle-this-mac"
 # A partial failure must not stop the layers below it. What is missing is not
 # hidden: script 99 runs `brew bundle check` after everything else and fails
 # the apply on anything absent, and verify.sh does the same for certification.
-# Clear Homebrew's quarantine flag from Warp, the terminal you open next.
+# Clear Homebrew's quarantine flag from the command-line tools that come as
+# casks, arbitre and goreleaser, which an ssh session cannot run while they
+# are flagged. clear-cask-tool-quarantine says why.
 #
 # An EXIT trap, so it runs after whichever install attempt is last: pass 2
-# retries everything still missing, not only the App Store apps, so Warp can
+# retries everything still missing, not only the App Store apps, so a tool can
 # install there after failing twice in pass 1. The trap also covers the early
-# exits below. Not fatal, for the same reason pass 1 is not -- a Gatekeeper
-# dialog on first launch is no reason to skip the runtimes. The script is
-# shared with topgrade's post_commands; see it for why the flag is a problem.
-#
-# The same trap clears the flag from the command-line tools that come as
-# casks, arbitre and goreleaser, which an ssh session cannot run while
-# they are flagged. clear-cask-tool-quarantine says why.
-trap '"$HOME/.local/bin/clear-warp-quarantine" || true; "$HOME/.local/bin/clear-cask-tool-quarantine" || true' EXIT
+# exits below. Not fatal, for the same reason pass 1 is not -- a flagged tool
+# is no reason to skip the runtimes. The script is shared with topgrade's
+# post_commands.
+trap '"$HOME/.local/bin/clear-cask-tool-quarantine" || true' EXIT
 
 # --verbose, on every `brew bundle` here, so that the install says what it is
 # doing. `brew bundle` names every entry it will install and then runs one
