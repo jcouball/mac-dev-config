@@ -1347,12 +1347,42 @@ without a password for anything running as the account.
 [dev-config issue 18](https://github.com/jcouball/dev-config/issues/18) looks
 at a way to do that safely.
 
-**Installing it cannot leave sudo broken.** A sudoers file that does not parse
+**The install is built not to leave sudo broken.** A sudoers file that does not parse
 can stop sudo working, and then nothing run through sudo could remove it. So
-script 11 does the whole install in one root shell: it writes the file under a
-name sudo does not read, has `visudo -c` accept it, moves it into place in one
-step, and has `visudo -c` accept the whole configuration. If that last check
-fails, the same shell puts back what was there before.
+script 11 does the whole install in one root shell. It writes the file under a
+name sudo does not read and has `visudo -c` accept it. It moves any earlier
+copy of the rule aside and asks `visudo -c` what it objects to with no rule in
+place. Then it renames the new file into place and asks again. The rule stays
+if the whole configuration passes, or if the second check fails exactly as the
+first did: the same exit status and the same complaints. A check that was
+itself killed counts as no answer. Otherwise the same shell puts back what was
+there before, and prints both answers.
+
+It does not ask for a clean answer, because another file there may already
+draw a complaint: Amphetamine Power Protect installs its own with mode 644,
+which classic `visudo -c` fails on though sudo reads the file.
+
+That shell also puts things back if it is stopped partway, by a failing step
+or a signal, and ignores further signals until it has finished doing so. If it
+is killed outright, it cannot, and the next run puts back the copy it had
+moved aside before doing anything else.
+
+That is the one case with no guarantee. The next run goes through sudo, so it
+works only if sudo still runs with whatever the killed shell left in place. If
+sudo refuses, put the copy back from a root shell that does not depend on
+sudo. In a root shell on the running system, if there is one:
+
+```bash
+mv /etc/sudoers.d/verify-reads.old /etc/sudoers.d/verify-reads
+```
+
+With no `verify-reads.old` there, the machine had no rule before, so remove
+`/etc/sudoers.d/verify-reads` instead.
+
+In macOS Recovery, `/etc` is Recovery's own and not the Mac's. Unlock and mount
+the Mac's Data volume first, which Disk Utility does, and use the folder under
+it, `/Volumes/<Data volume>/private/etc/sudoers.d`, for the same move or
+removal. This path has not been tried.
 
 **`verify.sh` reads the installed file back** and compares it with the repo's,
 ignoring any password typed earlier in the session, so a pass means the rule
