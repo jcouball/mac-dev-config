@@ -18,16 +18,25 @@
 # changes, or Amphetamine is installed or updated. A plain run_ script would
 # run, and be listed as pending, on every apply.
 #
+# The line also holds the sudoers file's mode and the time, but only while
+# that mode is not 440. So with the mode wrong the line is new on every apply
+# and the script runs on every apply, until the mode is right and that part
+# is gone. A recorded mode would not do: chezmoi records the line as rendered
+# before the script ran, so after a repair it would hold the old mode, and a
+# file that went back to that mode before the next apply would match it.
+#
 # chezmoi records the line as rendered before the script ran. So when the
-# script changes the state itself, by installing the files or taking ownership
-# of one, the next apply sees a new line: the script shows as pending once more,
-# runs, finds nothing to do, and is then clean until the state changes again.
+# script changes the state itself, by installing the files, taking ownership
+# of one or setting the sudoers file's mode, the next apply sees a new line:
+# the script shows as pending once more, runs, finds nothing to do, and is
+# then clean until the state changes again.
 #
-# The cost: when the ownership fix below is skipped for want of sudo, the state
-# line does not change, so the script does not retry. The README's "Small
-# gotchas" gives the command that makes it run again.
+# The cost: when the ownership fix below is skipped for want of sudo, the
+# state line does not change, so the script does not retry. The README's
+# "Small gotchas" gives the command that makes it run again. The mode fix has
+# no such cost, for the reason above.
 #
-# State: {{ output "/bin/sh" "-c" `stat -f '%Su %N' "$HOME/Library/Application Scripts/com.if.Amphetamine" "$HOME/Library/Application Scripts/com.if.Amphetamine/powerProtect.scpt" /private/etc/sudoers.d/amphetamine_PowerProtect 2>&1; defaults read /Applications/Amphetamine.app/Contents/Info.plist CFBundleShortVersionString 2>&1; true` | trim | replace "\n" "; " }}
+# State: {{ output "/bin/sh" "-c" `stat -f '%Su %N' "$HOME/Library/Application Scripts/com.if.Amphetamine" "$HOME/Library/Application Scripts/com.if.Amphetamine/powerProtect.scpt" /private/etc/sudoers.d/amphetamine_PowerProtect 2>&1; f=/private/etc/sudoers.d/amphetamine_PowerProtect; if [ -f "$f" ] && [ "$(stat -f '%Lp' "$f")" != 440 ]; then echo "mode $(stat -f '%Lp' "$f") at $(date +%s)"; fi; defaults read /Applications/Amphetamine.app/Contents/Info.plist CFBundleShortVersionString 2>&1; true` | trim | replace "\n" "; " }}
 #
 # after_ and numbered 06 so it runs once script 02 has installed Amphetamine
 # from the App Store.
@@ -84,6 +93,36 @@ warn_not_owned() {
   echo "⚠️  $1 is not owned by you, and taking ownership needs sudo." >&2
   echo "   Run 'sudo -v', then 'chezmoi apply' -- NOT 'sudo chezmoi apply'." >&2
 }
+
+# The package installs its sudoers file with mode 644. sudo reads the file all
+# the same, so Power Protect works. But `visudo -c`, the check of the whole
+# sudo configuration, fails on any sudoers file whose mode is not 440, and
+# then says nothing useful about the files that are in order. 440 is the mode
+# sudo's own files have, so set it.
+#
+# Like the ownership above, this is not worth failing an apply for: warn and
+# carry on when sudo cannot run or the chmod fails. Unlike it, this is tried
+# again on every apply until it is done: see the state line at the top.
+fix_sudoers_mode() {
+  [ -f "$SUDOERS_FILE" ] || return 0
+  [ "$(/usr/bin/stat -f '%Lp' "$SUDOERS_FILE")" != "440" ] || return 0
+  if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
+    warn_sudoers_mode
+    return 0
+  fi
+  echo ">> Setting $SUDOERS_FILE to mode 440"
+  sudo chmod 0440 "$SUDOERS_FILE" || warn_sudoers_mode
+}
+
+warn_sudoers_mode() {
+  echo "⚠️  $SUDOERS_FILE does not have mode 440, and changing it needs sudo." >&2
+  echo "   Run 'sudo -v', then 'chezmoi apply' -- NOT 'sudo chezmoi apply'." >&2
+}
+
+# Before anything that can end the script: a sudoers file is put right
+# wherever one is, even on a Mac where the rest of Power Protect is gone or
+# will not be installed.
+fix_sudoers_mode
 
 # Also reclaim ownership when already installed: an install made before this
 # script existed, or by hand, left the file root-owned.
@@ -192,6 +231,7 @@ for candidate in "${STRAY_SCRIPT_FILES[@]}"; do
 done
 
 reclaim_script_ownership
+fix_sudoers_mode
 
 if [ ! -f "$SCRIPT_FILE" ] || [ ! -f "$SUDOERS_FILE" ]; then
   echo "❌ Power Protect install (installer exit $installer_status) did not produce both of its files:" >&2

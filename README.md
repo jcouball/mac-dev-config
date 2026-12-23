@@ -2384,6 +2384,10 @@ this repo is public.
 
   Do not delete the whole `entryState` bucket for this, because that reruns
   every `run_onchange_` script, `brew bundle` included.
+
+  Setting Power Protect's sudoers file to mode 440 is the exception. While
+  that file has another mode, script 06 runs on every apply, so `sudo -v &&
+  chezmoi apply` is enough.
 - **A command-line tool that comes as a cask is killed in an ssh session
   until its flag is cleared.** Homebrew quarantines every cask it installs,
   arbitre and goreleaser among them, on every install and upgrade, and it
