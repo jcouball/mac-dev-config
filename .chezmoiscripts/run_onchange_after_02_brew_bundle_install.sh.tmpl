@@ -123,8 +123,19 @@ BUNDLE="$HOME/.local/bin/brew-bundle-this-mac"
 # they are flagged. clear-cask-tool-quarantine says why.
 trap '"$HOME/.local/bin/clear-warp-quarantine" || true; "$HOME/.local/bin/clear-cask-tool-quarantine" || true' EXIT
 
+# --verbose, on every `brew bundle` here, so that the install says what it is
+# doing. `brew bundle` names every entry it will install and then runs one
+# `brew install` for all the formulae and casks. Without --verbose it keeps
+# that command's output and prints it only if the command fails, so a rebuild
+# showed nothing for the six minutes the downloads and installs took, and the
+# log could not say which package was slow. A warning from a `brew install`
+# that succeeded was never seen either: four untrusted taps were warned about
+# on every install until someone ran this by hand with --verbose.
+#
+# The cost is a "Skipping install of ..." line for each entry that is already
+# here. This script runs only when .Brewfile changes.
 echo ">> Installing from Brewfile (excluding $mas_count Mac App Store apps)..."
-if HOMEBREW_BUNDLE_MAS_SKIP="$mas_ids" "$BUNDLE" --file="$BREWFILE"; then
+if HOMEBREW_BUNDLE_MAS_SKIP="$mas_ids" "$BUNDLE" --file="$BREWFILE" --verbose; then
   echo ">> Brewfile installed."
 else
   # Retry once, serially.
@@ -141,7 +152,7 @@ else
   # genuinely will not install here -- rather than two installers tripping over
   # each other. This also covers the ordinary case of a flaky download.
   echo "!! Some Brewfile entries failed. Retrying serially..." >&2
-  if HOMEBREW_BUNDLE_MAS_SKIP="$mas_ids" HOMEBREW_BUNDLE_JOBS=1 "$BUNDLE" --file="$BREWFILE"; then
+  if HOMEBREW_BUNDLE_MAS_SKIP="$mas_ids" HOMEBREW_BUNDLE_JOBS=1 "$BUNDLE" --file="$BREWFILE" --verbose; then
     echo ">> Brewfile installed on the serial retry."
   else
     echo "!! Some Brewfile entries failed twice." >&2
@@ -168,7 +179,7 @@ if [ "$mas_count" -eq 0 ]; then
 fi
 
 echo ">> Installing $mas_count Mac App Store apps..."
-if "$BUNDLE" --file="$BREWFILE"; then
+if "$BUNDLE" --file="$BREWFILE" --verbose; then
   echo ">> Mac App Store apps installed."
 else
   echo "!! Some Mac App Store apps did not install." >&2

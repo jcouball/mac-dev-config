@@ -319,8 +319,8 @@ guest() {
 # step, for a first line that says when it began.
 #
 # The time is this Mac's, not the guest's, and is when the line arrived, not
-# when its work began: `brew bundle` names every package first, is silent while
-# it downloads them, and then prints the rest at once.
+# when its work began: `brew bundle` names every package first and only then
+# starts to download and install them.
 #
 # The VERIFY-COMPLETE line is passed on as it is. It is a record for this script
 # and record.sh to read, and both look for it at the start of a line.
