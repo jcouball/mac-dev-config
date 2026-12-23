@@ -19,7 +19,7 @@ they are cloned into. Issues that span more than one of them are filed there.
 | Hosts | Neuromancer: Apple M2 Max, macOS Golden Gate 27.2.1 |
 | | cortex: Apple M4, macOS Golden Gate 27.2.1 |
 | Shell | zsh + powerlevel10k |
-| Terminal | Warp (installed by `.Brewfile`; its settings are not managed here) · Rex (installed by script 10 and on trial, as [Rex](#rex) says) |
+| Terminal | Rex (installed by script 10, as [Rex](#rex) says) |
 | Package manager | Homebrew: formulae, casks, VS Code extensions and App Store apps |
 | Runtimes | mise, 5 runtimes |
 | Rebuild | certified on a clean VM, except the App Store layer; each run is a `certified/` tag |
@@ -128,27 +128,21 @@ picked up later with `brew-bundle-this-mac --file="$HOME/.Brewfile"`.
 
 Afterwards, do by hand the parts a script cannot do:
 
-1. **Redo Warp's settings.** Warp is installed by `.Brewfile`, but this repo
-   does not manage its settings. Sign in to Warp, and its own Settings Sync
-   brings back the settings it carries. The terminal font is not one of them.
-   Warp keeps it on the device, so a rebuilt machine starts with Warp's default
-   font. Set Terminal font to `MesloLGS NF` under Settings > Appearance > Text.
-   See [Deliberately not managed](#deliberately-not-managed).
-2. **Sign in to 1Password.** The SSH keys in step 4 come from it. See
+1. **Sign in to 1Password.** The SSH keys in step 3 come from it. See
    [Secrets](#secrets).
-3. **Sign in to Telegram** by scanning its QR code from the phone app.
-4. **Copy in the SSH keys this Mac logs in with.** The rebuilt Mac accepts
+2. **Sign in to Telegram** by scanning its QR code from the phone app.
+3. **Copy in the SSH keys this Mac logs in with.** The rebuilt Mac accepts
    logins at once, because its public key is in this repo. To log in to the
    other machines it needs their private keys from 1Password. See
    [Set up a client](#set-up-a-client).
-5. **Sign in to Tailscale.** The rebuild installs it, and the Mac is not on
+4. **Sign in to Tailscale.** The rebuild installs it, and the Mac is not on
    the tailnet until someone signs in. See [Tailscale](#tailscale).
-6. **Sign in to VS Code with GitHub and turn on Settings Sync.** It brings
+5. **Sign in to VS Code with GitHub and turn on Settings Sync.** It brings
    back the settings, which this repo does not manage. The rebuild has already
    installed the extensions from `.Brewfile`.
-7. **Grant the terminal that runs `topgrade` App Management or Full Disk
+6. **Grant the terminal that runs `topgrade` App Management or Full Disk
    Access.** A rebuild restores neither. Both are grants made by hand in
-   System Settings, for Warp as much as for Rex. The steps for Rex are in
+   System Settings. The steps for Rex are in
    [Full Disk Access in a Rex terminal](#full-disk-access-in-a-rex-terminal).
 
 ### Why three commands and not one
@@ -341,9 +335,9 @@ uv tool install poetry
 Don't `pip install` a tool into a Python that mise installed. Every command the
 tool and its dependencies bring then comes ahead of `/usr/bin` on the `PATH`.
 That is how Poetry's dependency `xattr` came to shadow `/usr/bin/xattr` on
-cortex, when asdf managed Python, and broke `clear-warp-quarantine`.
-`uv tool install` gives the tool an environment of its
-own and puts only the tool's own commands in `~/.local/bin`.
+cortex, when asdf managed Python, and broke a script here that called `xattr`
+by its bare name. `uv tool install` gives the tool an environment of its own
+and puts only the tool's own commands in `~/.local/bin`.
 
 #### Install a VS Code extension
 
@@ -429,8 +423,7 @@ topgrade
 Run it in a terminal that has App Management or Full Disk Access, or the
 upgrade of a cask whose app `root` owns fails. Neither comes with a terminal.
 Each is a grant made by hand under System Settings > Privacy & Security, and
-a rebuilt Mac has none. On Neuromancer and cortex, Warp has Full Disk Access.
-A Rex terminal has it once the grants in
+a rebuilt Mac has none. A Rex terminal has Full Disk Access once the grants in
 [Full Disk Access in a Rex terminal](#full-disk-access-in-a-rex-terminal)
 are made.
 
@@ -1044,8 +1037,7 @@ dot_homebrew/brew.env              HOMEBREW_NO_ANALYTICS; dumps leave out Go, Ca
 dot_pip/pip.conf
 dot_pip/pip.conf.external          a second copy of pip.conf
 dot_config/The Clock(Neuromancer) backup.tclk   a settings backup from The Clock on Neuromancer
-dot_local/bin/executable_clear-warp-quarantine   clears Homebrew's quarantine flag from Warp
-dot_local/bin/executable_clear-cask-tool-quarantine   clears it from arbitre and goreleaser
+dot_local/bin/executable_clear-cask-tool-quarantine   clears Homebrew's quarantine flag from arbitre and goreleaser
 dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tailscale entry this Mac does not run
 dot_local/bin/symlink_rex          ~/.local/bin/rex, a link to the rex inside Rex.app
 empty_dot_irbrc
@@ -1122,9 +1114,8 @@ is what runs in it.
 bash files exist because scripts and older tooling still land in bash, not
 because anything is run there interactively.
 
-**Warp is the terminal.** It is declared as a cask in `.Brewfile`, so a rebuild
-installs it. This repo does not manage its settings, so a rebuild restores
-only what Warp's own Settings Sync carries.
+**Rex is the terminal.** Script 10 installs it and keeps five of its settings,
+the terminal font among them. [Rex](#rex) says how.
 
 ### Which zsh file, and why
 
@@ -1410,9 +1401,8 @@ just restarted fails until some other connection is made to it. See
 [Rex](https://www.superlogical.com/rex/) is a terminal with a server behind
 it. The server holds the sessions, so a terminal keeps running when its window
 closes, and a terminal opened on another machine keeps running when this Mac
-disconnects or sleeps. It is here on trial beside Warp, as the terminal and as
-the way to work on the other machines. Warp stays installed until the trial
-ends.
+disconnects or sleeps. It is the terminal on both Macs and the way to work on
+the other machines.
 
 **Both Macs get the same install**, so either can be the one typed at or the
 one reached. rama and sophon have the server only.
@@ -1596,7 +1586,8 @@ All of this was tried on cortex on 2026-12-04, with macOS 27.2.1 and Rex
 
 - With no grant, `topgrade` in a Rex terminal failed on `google-chrome` with
   "your terminal does not have App Management permissions". The same run in
-  Warp, which has Full Disk Access, succeeded.
+  Warp, the terminal these Macs had then, which had Full Disk Access,
+  succeeded.
 - With the app-started server, Rex Server on and Rex off gave access. Rex on
   and Rex Server off did not, with `sshd-keygen-wrapper` on both times.
 - With a connection-started server, Rex and Rex Server on and
@@ -1847,7 +1838,7 @@ commands at the top.
 
 The line is version sensitivity. If a project can break because a tool moved
 from 4.0.6 to 4.0.7, mise owns it and it is pinned in its config. If it
-cannot, as with `ripgrep`, Chrome and Warp, Homebrew owns it and topgrade may
+cannot, as with `ripgrep` and Chrome, Homebrew owns it and topgrade may
 sweep it forward without asking.
 
 Command-line tools follow the same line. shellcheck, lychee and arbitre come
@@ -2266,13 +2257,6 @@ this repo is public.
 - **Secrets and keys.** 1Password holds them, and nothing in this repo reads
   it: the keys are made or copied by hand. [Secrets](#secrets) says how a
   secret would be handled if a file needed one.
-- **Warp's settings.** Warp writes them to `~/.warp/settings.toml` and carries
-  some of them between devices with its own Settings Sync, but not the terminal
-  font. The file is not managed here, because Warp is being replaced by another
-  terminal, and whether Warp reads a restored `settings.toml` on a fresh machine
-  has not been tested. A rebuild brings back the application and whatever
-  Settings Sync carries; the rest is step one of the by-hand list in
-  [Rebuild from nothing](#rebuild-from-nothing).
 - **VS Code settings** (as opposed to the extension list). Settings Sync owns
   those. The Brewfile declares which extensions are installed, and Settings
   Sync carries them as well: see
@@ -2311,27 +2295,10 @@ this repo is public.
 
   Do not delete the whole `entryState` bucket for this, because that reruns
   every `run_onchange_` script, `brew bundle` included.
-- **Warp fails Gatekeeper after a Homebrew install or upgrade.** Homebrew
-  quarantines every cask it installs, and Warp staples its notarization ticket
-  to the DMG rather than the app, so the first launch can fail with "Apple
-  could not verify Warp is free of malware". Homebrew removed `--no-quarantine`
-  in version 6, so the flag has to be cleared afterwards.
-  `~/.local/bin/clear-warp-quarantine` removes it, but only when Homebrew
-  manages Warp and the bundle's code signature verifies. Script 02 runs it
-  after `brew bundle`, and a `post_commands` entry in `topgrade.toml` runs it
-  after each topgrade run; it prints a line when it removes the flag or leaves
-  one in place, and nothing when Warp is not quarantined. After any other
-  install or upgrade (`brew upgrade --cask warp`, `brew reinstall --cask warp`,
-  `brew-bundle-this-mac --file="$HOME/.Brewfile"` with `HOMEBREW_BUNDLE_NO_UPGRADE`
-  unset, or a topgrade run interrupted before its post commands), run it by
-  hand. `verify.sh` warns if Warp is still quarantined.
-
-  For a copy of Warp that Homebrew did not install, or where the script is not
-  deployed, clear the flag yourself, but only on a copy you trust:
-  `/usr/bin/xattr -drs com.apple.quarantine /Applications/Warp.app`.
 - **A command-line tool that comes as a cask is killed in an ssh session
-  until its flag is cleared.** Homebrew quarantines arbitre and
-  goreleaser as it does Warp, on every install and upgrade. Before the first
+  until its flag is cleared.** Homebrew quarantines every cask it installs,
+  arbitre and goreleaser among them, on every install and upgrade, and it
+  removed `--no-quarantine` in version 6. Before the first
   run macOS asks at the desktop, naming the tool. For goreleaser the dialog
   reads "goreleaser is an app downloaded from the Internet. Are you sure you
   want to open it?" The dialog for arbitre is the same under its own name. A
@@ -2340,9 +2307,11 @@ this repo is public.
   `~/.local/bin/clear-cask-tool-quarantine` removes the
   flag, but only from a file under Homebrew's Caskroom whose code signature
   verifies and whose signing team is the one the script names for that tool.
-  Script 02 and topgrade run it where they run the Warp script, and
-  `verify.sh` warns if either tool is still flagged. After any other install
-  or upgrade, run it by hand. A new tool of this kind needs a line in the
+  Script 02 runs it after `brew bundle`, and a `post_commands` entry in
+  `topgrade.toml` runs it after each topgrade run. `verify.sh` warns if either
+  tool is still flagged. After any other install or upgrade (`brew upgrade
+  --cask`, `brew reinstall --cask`, or a topgrade run interrupted before its
+  post commands), run it by hand. A new tool of this kind needs a line in the
   script's list, with its signing team from
   `codesign --display --verbose=2 <file>`. The go-task cask clears its own
   flag, so `task` needs none.

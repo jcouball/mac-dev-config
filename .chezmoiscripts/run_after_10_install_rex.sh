@@ -58,9 +58,8 @@
 #                                       the same way.
 #   Workspace.terminalFontName          The terminal's font, which has to be a
 #     = MesloLGS NF                     Nerd Font for the prompt's symbols to
-#                                       draw: the one this repo installs, and
-#                                       the one Warp was set to by hand. Found
-#                                       and untried in the same way.
+#                                       draw: the one this repo installs.
+#                                       Found and untried in the same way.
 #
 # ON EVERY APPLY AFTER THAT, each of the seven is read, and one that is not
 # as above is written again. The script prints a line for each one it
