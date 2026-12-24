@@ -1317,12 +1317,13 @@ hand and nothing in this repo sets it. Once it has started, unlock it as above.
 
 sudo asks for the account's password, with one exception.
 [sudoers-verify-reads](sudoers-verify-reads) is installed as
-`/etc/sudoers.d/verify-reads`, and lets the account run two commands as root
+`/etc/sudoers.d/verify-reads`, and lets the account run these commands as root
 without one:
 
 | Command | What `verify.sh` reads with it |
 | --- | --- |
 | `sshd -T -C user=<account>,host=client,addr=192.168.0.2` | The settings sshd will apply to a login, whatever the files say |
+| `visudo -c` | Whether sudo's whole configuration is sound |
 | `cat /etc/sudoers.d/verify-reads` | The rule itself, to compare with the repo's |
 
 They are there so that the full check can be made by something with no
@@ -1336,9 +1337,10 @@ reads the host keys to start, which is why it needs root, and prints none of
 them.
 
 **The arguments are fixed.** sudo runs each command with exactly the arguments
-in the file. `sshd -T` with any other option asks for the password. A rule
-that named `sshd` alone would let the account run `sshd -f <file>` as root,
-which reads a file of the caller's choosing.
+in the file. `sshd -T` with any other option asks for the password, and so
+does `visudo` with anything but `-c`. A rule that named `sshd` alone would let
+the account run `sshd -f <file>` as root, which reads a file of the caller's
+choosing.
 
 **Nothing else changes.** Every other sudo command asks for the password,
 `chezmoi apply` and `chezmoi update` included, whenever a script that needs
@@ -1383,6 +1385,13 @@ In macOS Recovery, `/etc` is Recovery's own and not the Mac's. Unlock and mount
 the Mac's Data volume first, which Disk Utility does, and use the folder under
 it, `/Volumes/<Data volume>/private/etc/sudoers.d`, for the same move or
 removal. This path has not been tried.
+
+**`verify.sh` reports what the install leaves alone.** The install puts the
+rule in even where another file already draws a complaint from `visudo -c`.
+`verify.sh` runs `visudo -c` on the whole configuration and fails on any
+complaint, whoever's file it is about. It also fails while a
+`verify-reads.old` or `verify-reads.new` is in `/etc/sudoers.d`, which only an
+install that was killed outright leaves.
 
 **`verify.sh` reads the installed file back** and compares it with the repo's,
 ignoring any password typed earlier in the session, so a pass means the rule
