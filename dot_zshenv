@@ -40,3 +40,10 @@ if [[ ! -o login ]]; then
   # each directory twice. -U keeps the first of each.
   typeset -U path
 fi
+
+# Rex and `ssh -t` give a command a terminal, where git opens a pager and waits
+# for a key. Turn the pager off in a shell that is not interactive.
+if [[ ! -o interactive ]]; then
+  export PAGER="${PAGER:-cat}"
+  export GIT_PAGER="${GIT_PAGER:-cat}"
+fi
