@@ -533,6 +533,29 @@ case "$interactive_python3" in
   *)  bad "python3 resolves to $interactive_python3 in an interactive login shell" "expected a path under $MISE_DIR/installs" ;;
 esac
 
+# bare_env starts zsh with an empty environment, so this tests the values that
+# .zshenv sets and not inherited ones.
+# shellcheck disable=SC2016  # The variables are for the inner zsh to expand, not this script.
+command_pagers="$(bare_env 'printf "%s,%s" "${PAGER:-unset}" "${GIT_PAGER:-unset}"')"
+if [ "$command_pagers" = "cat,cat" ]; then
+  ok "a command gets no pager"
+else
+  bad "a command gets a pager: PAGER,GIT_PAGER is '$command_pagers'" "expected cat,cat, set in .zshenv"
+fi
+
+# shellcheck disable=SC2016  # The variables are for the inner zsh to expand, not this script.
+terminal_pagers="$(env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" TERM="${TERM:-xterm-256color}" SHELL=/bin/zsh \
+  PAGER=cat GIT_PAGER=cat \
+  /usr/bin/script -q /dev/null /bin/zsh -lic 'printf "pagers=%s,%s\n" "${PAGER:-unset}" "${GIT_PAGER:-unset}"' </dev/null 2>&1 \
+  | tr -d '\r' \
+  | sed -n 's/.*pagers=//p' \
+  | tail -1)"
+if [ "$terminal_pagers" = "unset,unset" ]; then
+  ok "an interactive shell keeps its pager"
+else
+  bad "an interactive shell has no pager: PAGER,GIT_PAGER is '$terminal_pagers'" "expected unset,unset; .zshrc unsets an inherited cat"
+fi
+
 # An interactive shell must start cleanly: no output at all, and a zero exit.
 # The guards added to .zshrc exist precisely so that a partly-provisioned
 # machine stays usable. One line is not allowed through: a single "command not

@@ -1129,7 +1129,7 @@ in different circumstances and by different kinds of shell:
 
 | File | Sourced by | Holds |
 | --- | --- | --- |
-| `.zshenv` | every zsh, including non-interactive ones | `JAVA_HOME`, `path_helper`. Things a script invoked by an app must see. In a zsh that is not a login shell, also what `.zprofile` holds. |
+| `.zshenv` | every zsh, including non-interactive ones | `JAVA_HOME`, `path_helper`. Things a script invoked by an app must see. In a zsh that is not a login shell, also what `.zprofile` holds. Sets `PAGER` and `GIT_PAGER` in a non-interactive zsh. |
 | `.zprofile` | login shells | Homebrew's `shellenv`, mise's shims, `~/.local/bin`. |
 | `.zshrc` | interactive shells | The prompt, completions, aliases, options. Runs `brew shellenv` again and then `mise activate`, which goes in front of it. |
 
@@ -1159,6 +1159,10 @@ not the version pinned in the mise config.
 shims, and changes them on `cd` into a project that has its own versions. A
 command then starts without going through a shim. It works from the prompt, so
 it is only for interactive shells. Everything else uses the shims.
+
+A command run through Rex or ssh does not page its output, because `.zshenv` sets
+`PAGER` and `GIT_PAGER` to `cat` in a non-interactive shell. An interactive shell
+still pages.
 
 **Everything that touches Homebrew or the Command Line Tools is guarded.** Those
 files are written by chezmoi during the very first apply, before Homebrew and
