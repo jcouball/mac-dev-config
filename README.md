@@ -621,8 +621,8 @@ A tightened check counts exactly as a changed script does, because the previous
 run passed a test that no longer exists. A major macOS upgrade needs a run too,
 with no commit at all.
 
-**What does not:** the README, `record.sh`, `prepare-base-vm.sh`, and the files
-under `.github`. A commit
+**What does not:** the README, `CLAUDE.md`, `record.sh`, `prepare-base-vm.sh`,
+and the files under `.github`. A commit
 that changes only those can sit on `main` until the next run takes it along.
 `certify.sh` is tested by the next run it makes.
 
@@ -1004,6 +1004,7 @@ declared.
 
 ```text
 README.md                          this document (ignored, not deployed)
+CLAUDE.md                          how an agent works in this repo (ignored)
 LICENSE.txt                        MIT (ignored)
 sshd-mac.conf                      sshd settings; script 07 installs it (ignored)
 sudoers-verify-reads               the sudo rule for verify.sh; script 11 installs it (ignored)
@@ -1073,9 +1074,9 @@ certification/
 ### Two path traps
 
 **Anything in the source root without a leading dot becomes a target.**
-`README.md`, `LICENSE.txt`, `sshd-mac.conf`, `sudoers-verify-reads` and
-`certification/` would all be written into the home directory; all five are in
-`.chezmoiignore`. This is not
+`README.md`, `CLAUDE.md`, `LICENSE.txt`, `sshd-mac.conf`, `sudoers-verify-reads`
+and `certification/` would all be written into the home directory; all six are
+in `.chezmoiignore`. This is not
 hypothetical. `README.md` was missing from that list for a long time, and
 `~/README.md` was a copy of this file without anyone noticing. Dot-prefixed
 source entries are ignored by chezmoi automatically, which is why real
