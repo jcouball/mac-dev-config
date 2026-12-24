@@ -29,7 +29,10 @@
 # script changes the state itself, by installing the files, taking ownership
 # of one or setting the sudoers file's mode, the next apply sees a new line:
 # the script shows as pending once more, runs, finds nothing to do, and is
-# then clean until the state changes again.
+# then clean until the state changes again. Until that second apply,
+# `chezmoi status` lists the script and verify.sh fails on the drift, so the
+# script says so when it succeeds and has changed anything: see say_pending
+# below.
 #
 # The cost: when the ownership fix below is skipped for want of sudo, the
 # state line does not change, so the script does not retry. The README's
@@ -72,6 +75,26 @@ MIN_AMPHETAMINE_VERSION="5.3.1"
 # When sudo cannot run, or the chown fails (a cancelled or wrong password),
 # warn and carry on rather than fail: a root-owned file does not stop Power
 # Protect working, so it should not fail an apply.
+# Set when this run changed what the state line at the top records. chezmoi
+# cannot be told the new line from inside a script, so the most the script can
+# do is say that one more apply is owed.
+#
+# Only when the script succeeds, so it takes the exit status. chezmoi does not
+# record a script that failed: the next apply runs it again in full, sudo and
+# all, and the note would say the opposite.
+changed_state=0
+say_pending() {
+  if [ "$1" -eq 0 ] && [ "$changed_state" -eq 1 ]; then
+    echo ">> chezmoi will list this script as pending once more, because this run changed what it tracks."
+    echo "   Run 'chezmoi apply' to clear it. That run changes nothing and needs no sudo."
+  fi
+}
+trap 'say_pending "$?"' EXIT
+# A signal ends the script through `exit`. Without these, the EXIT trap of a
+# script stopped by Ctrl-C sees a status of 0 and takes it for a success.
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
 reclaim_script_ownership() {
   local path
   for path in "$(dirname "$SCRIPT_FILE")" "$SCRIPT_FILE"; do
@@ -85,6 +108,7 @@ reclaim_script_ownership() {
         warn_not_owned "$path"
         return 0
       fi
+      changed_state=1
     fi
   done
 }
@@ -111,7 +135,11 @@ fix_sudoers_mode() {
     return 0
   fi
   echo ">> Setting $SUDOERS_FILE to mode 440"
-  sudo chmod 0440 "$SUDOERS_FILE" || warn_sudoers_mode
+  if sudo chmod 0440 "$SUDOERS_FILE"; then
+    changed_state=1
+  else
+    warn_sudoers_mode
+  fi
 }
 
 warn_sudoers_mode() {
@@ -168,10 +196,14 @@ fi
 WORK_DIR="$(mktemp -d)"
 MOUNT_POINT="$WORK_DIR/mnt"
 cleanup() {
+  # First, before another command replaces it.
+  local status=$?
   if [ -d "$MOUNT_POINT" ]; then
     hdiutil detach -quiet "$MOUNT_POINT" 2>/dev/null || true
   fi
   rm -rf "$WORK_DIR"
+  # This trap replaces the one set above, so the note is said from here.
+  say_pending "$status"
 }
 trap cleanup EXIT
 
@@ -217,6 +249,7 @@ echo ">> Installing Amphetamine Power Protect..."
 # whole install even though both files are on disk. The recovery below and the
 # two-file check at the end decide whether the install worked.
 installer_status=0
+changed_state=1
 sudo installer -pkg "$PKG" -target / || installer_status=$?
 
 # Fetch the script from wherever it landed, even when our copy exists: a

@@ -514,8 +514,16 @@ esac
 # formulae, so it is the name that goes wrong when .zshrc leaves Homebrew ahead.
 # .zshrc runs `mise activate`, which puts each runtime's own directory on PATH,
 # so the answer is under installs and not under shims. Run through `script` for the pty, as the startup check below is.
+#
+# From an empty environment, because a terminal starts its shell from next to
+# nothing and this script may not have been. Started from a shell where mise is
+# already active, the inner shell inherits a PATH that holds mise's runtime
+# directories, `mise activate` then leaves the shims in front, and the check
+# fails on a Mac that is set up right. HOME, the account and TERM are all a
+# login shell needs handed to it; /etc/zprofile builds the first PATH.
 # shellcheck disable=SC2016  # $(command -v python3) is for the inner zsh to run, not this script.
-interactive_python3="$(script -q /dev/null zsh -lic 'printf "python3=%s\n" "$(command -v python3)"' </dev/null 2>&1 \
+interactive_python3="$(env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" TERM="${TERM:-xterm-256color}" SHELL=/bin/zsh \
+  /usr/bin/script -q /dev/null /bin/zsh -lic 'printf "python3=%s\n" "$(command -v python3)"' </dev/null 2>&1 \
   | tr -d '\r' \
   | sed -n 's/.*python3=//p' \
   | tail -1)"
