@@ -1043,6 +1043,7 @@ dot_config/The Clock(Neuromancer) backup.tclk   a settings backup from The Clock
 dot_local/bin/executable_clear-cask-tool-quarantine   clears Homebrew's quarantine flag from arbitre and goreleaser
 dot_local/bin/executable_brew-bundle-this-mac    `brew bundle`, without the Tailscale entry this Mac does not run
 dot_local/bin/symlink_rex          ~/.local/bin/rex, a link to the rex inside Rex.app
+dot_config/rex/init.lua            Rex's config file, which sets nothing yet
 empty_dot_irbrc
 
 dot_claude/settings.json           Claude Code: plugins, model, permission mode
@@ -1058,7 +1059,7 @@ dot_claude/skills/rex/SKILL.md     Claude Code: the Rex skill, which asks the in
   run_onchange_after_07_sshd_remote_login.sh.tmpl                  key-only sshd, then Remote Login on
   run_after_08_git_hooks_path.sh.tmpl                              points the source's git at .githooks
   run_after_09_tailscale_daemon.sh                                 the Tailscale daemon, on a Mac with no battery
-  run_after_10_install_rex.sh                                      Rex, from its publisher's disk image, when it is missing; its settings, on every apply
+  run_after_10_install_rex.sh                                      Rex, from its publisher's disk image, when it is missing; its settings and a config reload, on every apply
   run_onchange_after_11_verify_sudo_rule.sh.tmpl                   the sudo rule that lets verify.sh read sshd's settings with no password
   run_after_99_brew_bundle_check.sh                                fails the apply if a .Brewfile entry is missing
 
@@ -1537,10 +1538,12 @@ preferences (`com.superlogical.rex`). It writes them when it installs the
 app, before the app is first opened, and the app keeps what it finds there.
 On every later apply it reads them and writes again any that has changed.
 
-- Updates are downloaded and offered, and none installs until asked, as with
-  Homebrew (`RexAppUpdateAutomation` is `download`). In the app this is
-  "Install updates automatically" off. The app has no setting for a channel.
-  The script downloads the stable release.
+- The app installs its updates unasked (`RexAppUpdateAutomation` is
+  `install`). In the app this is "Install updates automatically" on, which
+  relaunches Rex when its window is not showing. The app's "Update Channel"
+  is left at its default, Stable, which is `RexAppUpdateChannel` not set.
+  Script 10 does not write that key, and `verify.sh` fails on a Mac that
+  follows another channel. The script downloads the stable release.
 - "Let agents name sessions" is on (`rex.agents.names-sessions` is true), so
   an agent labels its session after the task it is working on. This one has
   to agree with the repo. When it starts, and when the setting changes, the
@@ -1581,9 +1584,16 @@ new value at its next start. The other six keys were not tried.
 
 **Set by hand, once on each Mac, after opening the app:** the other machines,
 each with "Add Remote Host…" from the command palette: `ssh://cortex` or
-`ssh://neuromancer`, `ssh://rama` and `ssh://sophon`. The `rex hosts` command
-keeps a list of its own, which by the publisher's documentation does not
-reach the app.
+`ssh://neuromancer`, `ssh://rama` and `ssh://sophon`. The app stores them on
+this Mac's Rex server, where `rex hosts list` shows each as `stored` and
+`rex -S rama ...` reaches rama by its label.
+
+**`~/.config/rex/init.lua` is managed and sets nothing.** A `rex.host` line in
+it would declare a host, and the server lists one, but the app does not: tried
+on Neuromancer on 2026-12-29 with app 1.0.2, before and after reopening the
+app. The server reads the file when it starts and at `rex config reload`,
+which script 10 runs on every apply. `verify.sh` checks the file with
+`rex config check`.
 
 **Leave "Remote Control" off.** It is under Settings > General > Client Info.
 With it on, the app performs actions sent through any server it is connected
@@ -1599,8 +1609,7 @@ commands on it. Those two were not tried. Nothing here needs the switch:
 not keep this setting, because no preference key for it was found.
 
 The app keeps its state in `~/Library/Application Support/rex`. That and the
-rest of its preferences are not managed here, and nor is Rex's config file,
-`~/.config/rex/init.lua`.
+rest of its preferences are not managed here.
 
 **Never run `rex skill setup`.** It writes the agent skill and edits
 `~/.claude/settings.json`, which chezmoi manages. The app does the same each
@@ -1630,6 +1639,9 @@ wanted for commands that read the protected folders. App Management alone
 was not tried for either entry in the table below. Someone who wants only
 the upgrades should try that first, because it is the narrower grant, and with
 `sshd-keygen-wrapper` the difference reaches every ssh login.
+
+Rex Server needs no Screen & System Audio Recording grant: on Neuromancer it
+has been switched off since 2026-12-05.
 
 Which grant the server uses depends on what started it, so a Mac that is
 both typed at and reached from other machines needs two. Both are set by

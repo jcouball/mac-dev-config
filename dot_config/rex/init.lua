@@ -1,0 +1,6 @@
+-- The Rex server on this Mac reads this file when it starts, and again at
+-- `rex config reload`, which script 10 runs on every apply.
+--
+-- Nothing is set here. The other machines are not declared as hosts with
+-- rex.host, because the Rex app does not list a declared host: "Rex" in the
+-- README says how they are added.
