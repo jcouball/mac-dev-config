@@ -276,7 +276,7 @@ has the other options.
 To move one runtime, or to choose the version:
 
 ```bash
-mise use -g ruby@4.0.10
+mise use -g ruby@4.1.0
 chezmoi re-add ~/.config/mise/config.toml
 ```
 
