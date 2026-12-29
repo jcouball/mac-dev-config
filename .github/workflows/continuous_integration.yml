@@ -30,9 +30,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # The newest release of each. Put first on the PATH, ahead of whatever
-      # the runner image has. Homebrew itself is the runner's.
-      - name: Install the newest chezmoi, shellcheck, lychee and markdownlint
+      # The newest release of each but lychee. Put first on the PATH, ahead of
+      # whatever the runner image has. Homebrew itself is the runner's.
+      #
+      # lychee is held at v0.24.2 because v0.25.0 was released without the
+      # aarch64-apple-darwin file (lycheeverse/lychee issue 2389). Remove the
+      # tag once a release has that file again.
+      - name: Install chezmoi, shellcheck, lychee and markdownlint
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -46,7 +50,7 @@ jobs:
             --pattern 'shellcheck-v*.darwin.aarch64.tar.xz' --dir "$tools"
           tar -xJf "$tools"/shellcheck-v*.darwin.aarch64.tar.xz -C "$tools/shellcheck" \
             --strip-components=1
-          gh release download --repo lycheeverse/lychee \
+          gh release download lychee-v0.24.2 --repo lycheeverse/lychee \
             --pattern 'lychee-aarch64-apple-darwin.tar.gz' --dir "$tools"
           tar -xzf "$tools/lychee-aarch64-apple-darwin.tar.gz" -C "$tools/lychee" \
             --strip-components=1
