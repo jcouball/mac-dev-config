@@ -2051,7 +2051,7 @@ it reaches `stable`, and a change that passes here needs it as before.
 
 **The pieces.** `.github/static-check.sh` is the check.
 `.github/workflows/continuous_integration.yml` gets the newest release of
-chezmoi, of shellcheck, of lychee and of markdownlint and runs it, on pull
+chezmoi, of shellcheck and of markdownlint, and lychee v0.24.2, and runs it, on pull
 requests to `main` and by hand
 (`gh workflow run "Continuous Integration" --ref <branch>`).
 `.github/static-check.tests.sh` shows that each kind of mistake above makes
