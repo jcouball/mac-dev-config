@@ -11,7 +11,8 @@
 # It downloads the publisher's disk image and copies Rex.app to /Applications
 # when no Rex.app is there. An installed Rex is left alone: the app updates
 # itself, and this script never replaces it. Seven of the app's settings are
-# another matter: the script keeps those on every apply.
+# another matter: the script keeps those on every apply, and has a running
+# Rex server read its config file again.
 #
 # THE APP IS CHECKED BEFORE IT IS COPIED. curl does not mark a download as
 # quarantined, so Gatekeeper would not look at this app when it is first
@@ -25,9 +26,11 @@
 # what it finds there: tried on cortex on 2026-12-03, with each of the first
 # two keys.
 #
-#   RexAppUpdateAutomation = download   Updates are downloaded and offered,
-#                                       and none installs until asked. The
-#                                       app's default installs them.
+#   RexAppUpdateAutomation = install    The app installs its updates
+#                                       unasked, relaunching when its window
+#                                       is not showing. This is the app's
+#                                       default, written so that a change
+#                                       made in the app goes back.
 #   rex.agents.names-sessions = true    "Let agents name sessions" on, so an
 #                                       agent labels its session after its
 #                                       task. When it starts, and when the
@@ -77,6 +80,14 @@
 # The comparison is of what `defaults read` prints, which is 1 for a boolean
 # that is true. A key holding the right value as another type passes.
 #
+# THE SERVER READS ITS CONFIG FILE AGAIN on every apply but the one that
+# installs the app. chezmoi manages ~/.config/rex/init.lua, and a server
+# reads that file only when it starts and at `rex config reload`. Without the
+# reload, a change to the file would wait for the server's next start, which
+# on a Mac is its next restart.
+# When no server is running the reload fails and nothing is said: the next
+# server to start reads the file.
+#
 # NOTHING ELSE IS SET UP HERE. The `rex` command is a link chezmoi manages,
 # ~/.local/bin/rex, into the app bundle. The agent skill is a file chezmoi
 # manages. The remote hosts are added by hand: the README says how.
@@ -90,7 +101,7 @@
 # fail its certification with Rex installed. A run_ script is never pending
 # in that sense, and .chezmoi.toml.tmpl leaves such scripts out of
 # `chezmoi status`. On an apply where Rex is installed, this one tests for a
-# folder, reads the seven settings and exits.
+# folder, reads the seven settings, asks for the reload and exits.
 #
 # No sudo: an administrator can write to /Applications.
 
@@ -113,7 +124,7 @@ PREFS_DOMAIN="com.superlogical.rex"
 # The settings this script keeps: see the top of this file. Each line is a
 # key, the type `defaults write` is given, and the value.
 SETTINGS=(
-  "RexAppUpdateAutomation|string|download"
+  "RexAppUpdateAutomation|string|install"
   "rex.agents.names-sessions|bool|true"
   "Workspace.tabStyle|string|vertical"
   "Workspace.sidebarPosition|string|left"
@@ -156,6 +167,9 @@ keep_settings() {
 # Every apply but the first: nothing is said unless a setting was corrected.
 if [ -d "$APP" ]; then
   keep_settings report
+  # --autostart=false: with no server running there is nothing to reload, and
+  # this must not start one.
+  "$HOME/.local/bin/rex" --autostart=false config reload >/dev/null 2>&1 || true
   exit 0
 fi
 

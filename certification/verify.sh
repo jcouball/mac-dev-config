@@ -693,10 +693,20 @@ fi
 # prints a boolean as 1 or 0, and fails for a key that is not set, which
 # reads here as the app's default.
 rex_updates="$(defaults read com.superlogical.rex RexAppUpdateAutomation 2>/dev/null || true)"
-if [ "$rex_updates" = "download" ]; then
-  ok "Rex offers its updates and does not install them unasked"
+if [ "$rex_updates" = "install" ]; then
+  ok "Rex installs its updates unasked"
 else
-  bad "Rex's update setting is not 'download'" "found: ${rex_updates:-not set, so the app installs updates unasked}. Script 10 sets it: chezmoi apply, then reopen Rex."
+  bad "Rex's update setting is not 'install'" "found: ${rex_updates:-not set}. Script 10 sets it: chezmoi apply, then reopen Rex."
+fi
+
+# The channel those updates come from. Script 10 does not write this key: not
+# set is the app's default, Stable. Preview and Snapshot are builds for
+# testers, which the setting above would install unasked.
+rex_channel="$(defaults read com.superlogical.rex RexAppUpdateChannel 2>/dev/null || true)"
+if [ -z "$rex_channel" ] || [ "$rex_channel" = "stable" ]; then
+  ok "Rex updates from the stable channel"
+else
+  bad "Rex does not update from the stable channel" "found: $rex_channel. Set it in the app: Settings > General > App Version > Update Channel."
 fi
 
 # The app rewrites its hook in ~/.claude/settings.json and its skill to match
@@ -727,6 +737,14 @@ Workspace.appIcon|vibe
 Workspace.appIconVisibility|menuBarOnly
 Workspace.terminalFontName|MesloLGS NF
 REX_SETTINGS
+
+# ~/.config/rex/init.lua, which chezmoi manages. `rex config check` loads the
+# file without a server and exits 1 when the file has an error.
+if "$rex_link" config check >/dev/null 2>&1; then
+  ok "Rex finds no error in init.lua"
+else
+  bad "Rex finds an error in init.lua" "rex config check"
+fi
 
 # --- Identity --------------------------------------------------------------
 
