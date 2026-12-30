@@ -10,11 +10,13 @@
 # in the README for how to build one. Nothing here touches your real Mac.
 #
 # Usage:
-#   ./certification/certify.sh                  # full run of main, from a fresh clone
-#   ./certification/certify.sh --branch <name>  # full run of a pushed branch, before it merges
-#   ./certification/certify.sh --verify-only    # re-run the checks on the cert VM the last
-#                                               # run left; reports the checks, never certifies
-#   ./certification/certify.sh --no-replace     # stop if a cert VM exists; do not delete it
+#   ./certification/certify.sh                        # full run of main, from a fresh clone
+#   ./certification/certify.sh --branch <name>        # full run of a pushed branch, before it merges
+#   ./certification/certify.sh --apply-branch <name>  # fetch and apply a pushed branch on the
+#                                                     # existing cert VM, then check it; never certifies
+#   ./certification/certify.sh --verify-only          # re-run the checks on the cert VM the last
+#                                                     # run left; reports the checks, never certifies
+#   ./certification/certify.sh --no-replace           # stop if a cert VM exists; do not delete it
 #
 # A named branch is strict, main included: the run stops unless this checkout
 # is at the commit the branch has on GitHub. With no option the run builds main
@@ -84,6 +86,8 @@ VERIFY_ONLY=0
 NO_REPLACE=0
 BRANCH=""
 BRANCH_GIVEN=0
+APPLY_BRANCH=""
+APPLY_BRANCH_GIVEN=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -95,7 +99,13 @@ while [ $# -gt 0 ]; do
       BRANCH_GIVEN=1
       shift
       ;;
-    --help|-h) sed -n '2,53p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
+    --apply-branch)
+      [ $# -ge 2 ] || { echo "--apply-branch needs a branch name" >&2; exit 64; }
+      APPLY_BRANCH="$2"
+      APPLY_BRANCH_GIVEN=1
+      shift
+      ;;
+    --help|-h) sed -n '2,69p' "$0" | sed 's/^#\{1,2\} \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 64 ;;
   esac
   shift
@@ -103,8 +113,13 @@ done
 
 # --verify-only builds nothing, so an option about what is built, or about the
 # VM being replaced, has no meaning beside it.
-if [ "$VERIFY_ONLY" -eq 1 ] && { [ "$BRANCH_GIVEN" -eq 1 ] || [ "$NO_REPLACE" -eq 1 ]; }; then
-  echo "--branch and --no-replace are for a full run. They mean nothing with --verify-only." >&2
+if [ "$VERIFY_ONLY" -eq 1 ] && { [ "$BRANCH_GIVEN" -eq 1 ] || [ "$APPLY_BRANCH_GIVEN" -eq 1 ] || [ "$NO_REPLACE" -eq 1 ]; }; then
+  echo "--branch, --apply-branch and --no-replace mean nothing with --verify-only." >&2
+  exit 64
+fi
+
+if [ "$APPLY_BRANCH_GIVEN" -eq 1 ] && { [ "$BRANCH_GIVEN" -eq 1 ] || [ "$NO_REPLACE" -eq 1 ]; }; then
+  echo "--branch and --no-replace are for a full run. They mean nothing with --apply-branch." >&2
   exit 64
 fi
 
@@ -118,22 +133,38 @@ valid_branch_name() {
   [[ "$1" =~ $pattern ]]
 }
 
-# Checked whenever --branch was given, not only when its value is non-empty:
-# an empty name, as from an unset variable, would otherwise be read as no
-# option at all and start a full run of main.
+# Checked whenever --branch or --apply-branch was given, not only when its
+# value is non-empty: an empty name, as from an unset variable, would otherwise
+# be read as no option at all and start a full run of main.
 if [ "$BRANCH_GIVEN" -eq 1 ] && ! valid_branch_name "$BRANCH"; then
   echo "Not a branch name: '$BRANCH'" >&2
   exit 64
 fi
 
-# --branch main is a run of main: same clone command, same log file names.
-# What it changes is the checkout check below, which a named branch makes
-# strict. STRICT remembers that the branch was named.
-STRICT="$BRANCH_GIVEN"
-[ "$BRANCH" = "main" ] && BRANCH=""
-TARGET_BRANCH="${BRANCH:-main}"
-# A slash is the only character the pattern allows that a file name cannot hold.
-LOG_SUFFIX="${BRANCH:+-${BRANCH//\//-}}"
+if [ "$APPLY_BRANCH_GIVEN" -eq 1 ] && ! valid_branch_name "$APPLY_BRANCH"; then
+  echo "Not a branch name: '$APPLY_BRANCH'" >&2
+  exit 64
+fi
+
+FULL_RUN=0
+if [ "$VERIFY_ONLY" -eq 0 ] && [ "$APPLY_BRANCH_GIVEN" -eq 0 ]; then
+  FULL_RUN=1
+fi
+
+if [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+  STRICT=1
+  TARGET_BRANCH="$APPLY_BRANCH"
+  LOG_SUFFIX="-${APPLY_BRANCH//\//-}"
+else
+  # --branch main is a run of main: same clone command, same log file names.
+  # What it changes is the checkout check below, which a named branch makes
+  # strict. STRICT remembers that the branch was named.
+  STRICT="$BRANCH_GIVEN"
+  [ "$BRANCH" = "main" ] && BRANCH=""
+  TARGET_BRANCH="${BRANCH:-main}"
+  # A slash is the only character the pattern allows that a file name cannot hold.
+  LOG_SUFFIX="${BRANCH:+-${BRANCH//\//-}}"
+fi
 
 # All three write to stderr. log() in particular must: wait_for_ssh's result is
 # captured with $(...), so anything it prints to stdout is captured as part of
@@ -198,16 +229,21 @@ remote_commit() {
   printf '%s\n' "$REMOTE_REFS" | awk -v ref="refs/heads/$1" '$2 == ref { print $1 }'
 }
 
-if [ "$VERIFY_ONLY" -eq 0 ]; then
+if [ "$FULL_RUN" -eq 1 ]; then
   vm_exists "$BASE_VM" \
     || die "Base VM '$BASE_VM' not found. See 'Certification' in the README for how to build it."
+elif [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+  vm_exists "$CERT_VM" \
+    || die "Cert VM '$CERT_VM' not found. Run a full certification first: ./certification/certify.sh"
+fi
 
+if [ "$VERIFY_ONLY" -eq 0 ]; then
   log "Asking GitHub what $TARGET_BRANCH is in $REPO..."
   REMOTE_REFS="$(git ls-remote "$REPO_URL" "refs/heads/$TARGET_BRANCH" refs/heads/main)" \
     || die "Could not read the branches of $REPO_URL."
   EXPECTED_COMMIT="$(remote_commit "$TARGET_BRANCH")"
   [ -n "$EXPECTED_COMMIT" ] \
-    || die "Branch '$TARGET_BRANCH' is not on GitHub in $REPO. Push it first: the VM clones from GitHub."
+    || die "Branch '$TARGET_BRANCH' is not on GitHub in $REPO. Push it first: the VM fetches from GitHub."
   echo "   $TARGET_BRANCH is at $EXPECTED_COMMIT" >&2
 
   LOCAL_HEAD="$(git -C "$REPO_ROOT" rev-parse HEAD)"
@@ -217,7 +253,10 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
     # What to do about it. main takes changes only through a pull request, so
     # for main the advice is never to push: a change is certified from its own
     # branch.
-    if [ -n "$BRANCH" ]; then
+    if [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+      HEAD_ADVICE="Check out '$TARGET_BRANCH' and push or pull until they match."
+      CHANGES_ADVICE="Commit and push it, or discard the changes."
+    elif [ -n "$BRANCH" ]; then
       HEAD_ADVICE="Check out '$BRANCH' and push or pull until they match."
       CHANGES_ADVICE="Commit and push it, or discard the changes."
     else
@@ -230,10 +269,10 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
      $HEAD_ADVICE"
     [ -z "$VERIFY_CHANGES" ] \
       || die "certification/verify.sh has uncommitted changes.
-     The VM would build '$TARGET_BRANCH' as pushed and be checked by a verify.sh
+     The VM would use '$TARGET_BRANCH' as pushed and be checked by a verify.sh
      that is in no commit. $CHANGES_ADVICE"
 
-    if [ -n "$BRANCH" ]; then
+    if [ "$FULL_RUN" -eq 1 ] && [ -n "$BRANCH" ]; then
       # For a branch other than main. Whether the branch contains main's tip
       # says how likely this run is to count for the merged commit. When it
       # does, and nothing else lands first,
@@ -271,6 +310,7 @@ SECONDS=0
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BOOTSTRAP_LOG="$LOG_DIR/bootstrap-$STAMP$LOG_SUFFIX.log"
+APPLY_LOG="$LOG_DIR/apply-$STAMP$LOG_SUFFIX.log"
 VERIFY_LOG="$LOG_DIR/verify-$STAMP$LOG_SUFFIX.log"
 
 # The verify.sh this run checks the VM with, copied now and kept beside the
@@ -386,7 +426,7 @@ time_summary() {
 
 # --- Clone and boot --------------------------------------------------------
 
-if [ "$VERIFY_ONLY" -eq 0 ]; then
+if [ "$FULL_RUN" -eq 1 ]; then
   if vm_exists "$CERT_VM"; then
     if [ "$NO_REPLACE" -eq 1 ]; then
       die "Cert VM '$CERT_VM' exists and --no-replace was given. Nothing was changed.
@@ -409,6 +449,17 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
   # made --verify-only impossible, and threw away the failed machine that is
   # the most useful thing a failed run produces.
   nohup tart run "$CERT_VM" --no-graphics >"$LOG_DIR/vm-console.log" 2>&1 &
+elif [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+  VM_STATE="$(tart get "$CERT_VM" 2>/dev/null | awk 'NR == 2 { print $NF }')" \
+    || die "Could not inspect '$CERT_VM': 'tart get $CERT_VM' failed."
+  [ -n "$VM_STATE" ] \
+    || die "Could not read the state of '$CERT_VM' from 'tart get $CERT_VM'."
+  if [ "$VM_STATE" = "running" ]; then
+    log "$CERT_VM is already running."
+  else
+    log "Starting $CERT_VM (was $VM_STATE)..."
+    nohup tart run "$CERT_VM" --no-graphics >"$LOG_DIR/vm-console.log" 2>&1 &
+  fi
 fi
 
 IP="$(wait_for_ssh)"
@@ -420,13 +471,13 @@ log "VM reachable at $IP"
 # package installs -- a diagnosis that took longer than the run. The number was
 # knowable in the first second.
 #
-# Only a full run installs anything. With --verify-only the Brewfile is already
-# on the disk, so a built VM never has this much free and the check would stop
-# every re-check.
+# Only a full run installs anything from scratch. With --verify-only or
+# --apply-branch the Brewfile is already on the disk, so a built VM never has
+# this much free and the check would stop every re-check.
 # shellcheck disable=SC2016  # awk's $4 must reach the guest unexpanded.
 AVAIL_GB="$(guest 'df -g / | awk "NR==2{print \$4}"' 2>/dev/null || echo 0)"
 log "Guest has ${AVAIL_GB} GB free."
-if [ "$VERIFY_ONLY" -eq 0 ] && [ "${AVAIL_GB:-0}" -lt 45 ]; then
+if [ "$FULL_RUN" -eq 1 ] && [ "${AVAIL_GB:-0}" -lt 45 ]; then
   die "Only ${AVAIL_GB} GB free in the guest; the Brewfile needs roughly 35-40.
      Disk size can only be set when the VM is created:
        tart delete $BASE_VM
@@ -439,11 +490,12 @@ fi
 COMMIT_PROBLEM=""
 BUILT_COMMIT=""
 BUILT_TREE=""
+APPLY_STATUS=0
 
 # A line for the terminal and for the end of the bootstrap log.
 note() { printf '%s\n' "$*" | tee -a "$BOOTSTRAP_LOG" >&2; }
 
-if [ "$VERIFY_ONLY" -eq 0 ]; then
+if [ "$FULL_RUN" -eq 1 ]; then
   log "Running the bootstrap. Transcript: $BOOTSTRAP_LOG"
   echo "   Certifying $REPO, branch $TARGET_BRANCH" >&2
   echo "   Without a log, failures have to be inferred from wreckage." >&2
@@ -510,6 +562,61 @@ chezmoi init --apply '"$BRANCH_OPTION"'--promptString "Computer name='"$CERT_VM"
   GUEST_SIZE="$(tart get "$CERT_VM" 2>/dev/null \
     | awk 'NR == 2 { printf "%s CPU / %d GB / %s GB", $2, $3 / 1024, $4 }' || true)"
   note "Machine: VM, macOS ${GUEST_OS:-unknown}, ${GUEST_SIZE:-size unknown}, user $CERT_USER"
+elif [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+  log "Fetching and checking out $TARGET_BRANCH in $CERT_VM..."
+  # shellcheck disable=SC2016  # $(...) must stay unexpanded: it runs in the guest.
+  CHECKOUT_CMD='set -e
+[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+command -v chezmoi >/dev/null 2>&1 || { echo "chezmoi is not installed in the VM; run a full certification first." >&2; exit 1; }
+SRC="$(chezmoi source-path)"
+[ -d "$SRC/.git" ] || { echo "chezmoi source directory $SRC is missing or not a git checkout." >&2; exit 1; }
+git -C "$SRC" fetch origin "+refs/heads/'"$TARGET_BRANCH"':refs/remotes/origin/'"$TARGET_BRANCH"'"
+git -C "$SRC" checkout -B "'"$TARGET_BRANCH"'" "refs/remotes/origin/'"$TARGET_BRANCH"'"
+git -C "$SRC" rev-parse HEAD "HEAD^{tree}"'
+
+  CHECKOUT_OUT="$(guest "$CHECKOUT_CMD" 2>&1)" \
+    || die "Could not fetch and check out '$TARGET_BRANCH' in $CERT_VM:
+$CHECKOUT_OUT"
+  BUILT_COMMIT="$(printf '%s\n' "$CHECKOUT_OUT" | tail -n 2 | sed -n '1p')"
+  BUILT_TREE="$(printf '%s\n' "$CHECKOUT_OUT" | tail -n 2 | sed -n '2p')"
+  SHA_PATTERN='^[0-9a-f]{40}$'
+  if [[ "$BUILT_COMMIT" =~ $SHA_PATTERN ]] && [[ "$BUILT_TREE" =~ $SHA_PATTERN ]]; then
+    if [ "$BUILT_COMMIT" != "$EXPECTED_COMMIT" ]; then
+      COMMIT_PROBLEM="The VM checked out $BUILT_COMMIT, but $TARGET_BRANCH was at $EXPECTED_COMMIT on GitHub when the run started. The branch moved during the run."
+    fi
+  else
+    BUILT_COMMIT=""
+    BUILT_TREE=""
+    COMMIT_PROBLEM="Could not read the commit checked out in the VM."
+  fi
+
+  log "Applying $TARGET_BRANCH in $CERT_VM. Transcript: $APPLY_LOG"
+  echo "   Applying $REPO, branch $TARGET_BRANCH (${BUILT_COMMIT:-unknown})" >&2
+  # Runs with the same skip lists a full run uses, and writes no bootstrap log
+  # so record.sh cannot accept this run.
+  # shellcheck disable=SC2016  # $(...) must stay unexpanded: it runs in the guest.
+  APPLY_CMD='
+export SKIP_MAS=1 NONINTERACTIVE=1 HOMEBREW_BUNDLE_CASK_SKIP=zoom HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart
+[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+chezmoi apply
+apply_exit=$?
+echo ">> chezmoi status"
+status_out="$(chezmoi status --exclude=always 2>&1)"
+status_exit=$?
+if [ -n "$status_out" ]; then
+  printf "%s\n" "$status_out"
+fi
+[ "$apply_exit" -eq 0 ] || exit "$apply_exit"
+[ "$status_exit" -eq 0 ] || exit "$status_exit"
+[ -z "$status_out" ] || { echo "chezmoi status is not empty after apply." >&2; exit 1; }
+echo "chezmoi status is empty."'
+
+  if guest "$APPLY_CMD" 2>&1 | stamp "Apply" | tee "$APPLY_LOG"; then
+    log "chezmoi apply exited 0 and chezmoi status is empty."
+  else
+    APPLY_STATUS=1
+    warn "chezmoi apply failed or chezmoi status was not empty. Verifying anyway."
+  fi
 fi
 
 # --- Verify ----------------------------------------------------------------
@@ -559,9 +666,9 @@ elif ! [[ "$COMPLETE_LINE" =~ $COMPLETE_CLEAN ]]; then
   VERIFY_STATUS=1
 fi
 
-# Passing every check certifies nothing if the commit that passed is unknown or
-# is not the one this run set out to build.
-if [ -n "$COMMIT_PROBLEM" ]; then
+# Passing every check certifies nothing if the commit that passed is unknown,
+# is not the one this run set out to build, or chezmoi apply/status failed.
+if [ -n "$COMMIT_PROBLEM" ] || [ "$APPLY_STATUS" -ne 0 ]; then
   VERIFY_STATUS=1
 fi
 
@@ -571,15 +678,15 @@ fi
 [ "$VERIFY_STATUS" -eq 0 ] || VERIFY_STATUS=1
 
 echo
-if [ "$VERIFY_ONLY" -eq 1 ]; then
-  # Never a certification. This run did not rebuild the VM, did not ask GitHub
-  # for a commit and did not read the one the VM holds, so it cannot say what
-  # passed the checks. A VM whose full run failed on its commit must not come
-  # back CERTIFIED by being checked again.
+if [ "$VERIFY_ONLY" -eq 1 ] || [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+  # Never a certification. Neither mode rebuilds the VM from nothing, so
+  # neither may print CERTIFIED or write a log record.sh would accept.
   if [ "$VERIFY_STATUS" -eq 0 ]; then
     printf '\033[32m✅ CHECKS PASSED\033[0m -- NOT A CERTIFICATION: the VM was not rebuilt in this run.\n'
   else
     printf '\033[31m❌ CHECKS FAILED\033[0m -- see %s\n' "$VERIFY_LOG"
+    [ "$APPLY_STATUS" -eq 0 ] || printf '   chezmoi apply or status failed -- see %s\n' "$APPLY_LOG"
+    [ -z "$COMMIT_PROBLEM" ] || printf '   %s\n' "$COMMIT_PROBLEM"
   fi
 elif [ "$VERIFY_STATUS" -eq 0 ]; then
   printf '\033[32m✅ CERTIFIED\033[0m -- %s rebuilt from nothing and passed every check.\n' "$CERT_VM"
@@ -590,7 +697,7 @@ fi
 
 # Where the time went, on the terminal and in the bootstrap log. A summary that
 # cannot be made does not change the verdict.
-if [ "$VERIFY_ONLY" -eq 0 ]; then
+if [ "$FULL_RUN" -eq 1 ]; then
   note ""
   note "$(time_summary "$BOOTSTRAP_LOG" "$BEFORE_BOOTSTRAP" "$VERIFY_SECONDS" "$SECONDS" || true)"
   note ""
@@ -599,8 +706,8 @@ fi
 # The verdict and the name of the verify log, written to the end of the
 # bootstrap log. record.sh reads them there: it tags a run only when this line
 # says CERTIFIED, so it never has to work the verdict out again from the parts.
-# A --verify-only run has no bootstrap log and is never a certification.
-if [ "$VERIFY_ONLY" -eq 0 ]; then
+# Neither --verify-only nor --apply-branch writes a bootstrap log.
+if [ "$FULL_RUN" -eq 1 ]; then
   {
     printf 'Verify log: %s\n' "$(basename "$VERIFY_LOG")"
     if [ "$VERIFY_STATUS" -eq 0 ]; then
@@ -631,7 +738,7 @@ Write down any defect this found in the Certification section of the README. A
 defect that is fixed but not written down will be rediscovered from scratch.
 EOF
 
-if [ "$VERIFY_STATUS" -eq 0 ] && [ "$VERIFY_ONLY" -eq 0 ]; then
+if [ "$VERIFY_STATUS" -eq 0 ] && [ "$FULL_RUN" -eq 1 ]; then
   if [ -n "$BRANCH" ]; then
     cat <<EOF
 

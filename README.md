@@ -661,6 +661,20 @@ has uncommitted changes. When `--branch main` stops, nothing is pushed to
 `main` to make it pass: check out `main` and pull, or certify the change from
 its own branch.
 
+**To try a change to a managed file, a check or the Brewfile without rebuilding**,
+apply its branch onto the VM the last full run left:
+
+```bash
+./certification/certify.sh --apply-branch <branch>
+```
+
+It stops unless that VM exists, starts it if it is shut down, fetches and
+checks out `<branch>` in its chezmoi source, and runs `chezmoi apply`,
+`chezmoi status` and `verify.sh` with the same skip lists a full run uses.
+It takes the same three checkout checks as `--branch`, prints the same check
+lines and `CHECKS PASSED -- NOT A CERTIFICATION` or `CHECKS FAILED`, leaves
+the VM as it is, and writes no log that `record.sh` would accept.
+
 **To check a change to `verify.sh` alone**, `./certification/certify.sh --verify-only`
 runs the new checks against the VM the last run left. It takes about a minute.
 Its verdict is `CHECKS PASSED -- NOT A CERTIFICATION` or `CHECKS FAILED`, never
@@ -671,8 +685,10 @@ of the run before it. With `--no-replace` the run stops when that VM exists and
 changes nothing. Delete the VM by hand when it is no longer wanted:
 `tart stop neuromancer-cert; tart delete neuromancer-cert`.
 
-The three config repos' certification scripts take the same options, print the
-same check lines and verdicts, and make the same tag.
+The three config repos' certification scripts take `--branch`, `--verify-only`
+and `--no-replace`, print the same check lines and verdicts, and make the same
+tag; `--apply-branch` is only here, where a full branch run takes about ten
+minutes.
 [The certification script interface](https://github.com/jcouball/dev-config/blob/main/certification-interface.md)
 says what they share.
 
