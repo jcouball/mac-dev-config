@@ -1540,10 +1540,11 @@ On every later apply it reads them and writes again any that has changed.
 
 - The app installs its updates unasked (`RexAppUpdateAutomation` is
   `install`). In the app this is "Install updates automatically" on, which
-  relaunches Rex when its window is not showing. The app's "Update Channel"
-  is left at its default, Stable, which is `RexAppUpdateChannel` not set.
-  Script 10 does not write that key, and `verify.sh` fails on a Mac that
-  follows another channel. The script downloads the stable release.
+  relaunches Rex when its window is not showing. The switch is under
+  Settings > General, behind the info button beside "Update Channel". The
+  channel is left at Stable, which is `RexAppUpdateChannel` not set or
+  `stable`. Script 10 does not write that key, and `verify.sh` fails on a
+  Mac that follows another channel. The script downloads the stable release.
 - "Let agents name sessions" is on (`rex.agents.names-sessions` is true), so
   an agent labels its session after the task it is working on. This one has
   to agree with the repo. When it starts, and when the setting changes, the
