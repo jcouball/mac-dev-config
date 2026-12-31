@@ -669,11 +669,12 @@ apply its branch onto the VM the last full run left:
 ```
 
 It stops unless that VM exists, starts it if it is shut down, fetches and
-checks out `<branch>` in its chezmoi source, and runs `chezmoi apply`,
-`chezmoi status` and `verify.sh` with the same skip lists a full run uses.
-It takes the same three checkout checks as `--branch`, prints the same check
-lines and `CHECKS PASSED -- NOT A CERTIFICATION` or `CHECKS FAILED`, leaves
-the VM as it is, and writes no log that `record.sh` would accept.
+checks out `<branch>` in its chezmoi source, and runs `chezmoi init`,
+`chezmoi apply`, `chezmoi status` and `verify.sh` with the same skip lists a
+full run uses. It takes the same three checkout checks as `--branch`, prints
+the same check lines and `CHECKS PASSED -- NOT A CERTIFICATION` or
+`CHECKS FAILED`, leaves the VM as it is, and writes no log that `record.sh`
+would accept.
 
 **To check a change to `verify.sh` alone**, `./certification/certify.sh --verify-only`
 runs the new checks against the VM the last run left. It takes about a minute.
