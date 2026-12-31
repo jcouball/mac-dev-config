@@ -29,10 +29,10 @@ is worth making for a new provisioning script or a change to the bootstrap
 commands. Make it once, after review, on the commit that will merge.
 
 Certify on Neuromancer, which has the base VM, from a clone at the commit being
-certified. The Mac has to stay awake for the whole run, about ten minutes: have
-it on mains power with the lid open, and start the run as
-`caffeinate -i ./certification/certify.sh`. `caffeinate` does not stop the
-sleep that closing the lid causes.
+certified. The Mac has to stay awake for the whole run, about ten minutes.
+`certify.sh` sees to that itself, through an Amphetamine session it starts and
+ends. If it stops because the lid is shut and sleep is not held off, tell the
+owner what it printed: the fix is the owner's to make.
 
 `certify.sh`, `verify.sh` and `record.sh` need no password and no terminal.
 After a CERTIFIED run, apply the commit on Neuromancer as the next paragraph

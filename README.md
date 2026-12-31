@@ -607,6 +607,12 @@ Without a log, failures have to be inferred from wreckage. The bootstrap log
 ends with the commit and the tree the VM built, and a copy of the `verify.sh`
 that checked the VM is kept beside the logs.
 
+`certify.sh` keeps the Mac awake for the run. When Amphetamine is running, it
+starts a two-hour Amphetamine session and ends the session when it exits, or
+uses a session that is already running and leaves that one as it found it.
+When it cannot hold sleep off, a run with the lid open goes ahead and a run
+with the lid shut stops.
+
 Each line of output in a transcript starts with the time it arrived. The run
 ends with a table of the time each step took and its share of the total, which
 is in the bootstrap log too. `brew bundle` is one step in it. It prints the
