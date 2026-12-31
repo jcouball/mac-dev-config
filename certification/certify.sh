@@ -253,11 +253,8 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
     # What to do about it. main takes changes only through a pull request, so
     # for main the advice is never to push: a change is certified from its own
     # branch.
-    if [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+    if [ "$TARGET_BRANCH" != "main" ]; then
       HEAD_ADVICE="Check out '$TARGET_BRANCH' and push or pull until they match."
-      CHANGES_ADVICE="Commit and push it, or discard the changes."
-    elif [ -n "$BRANCH" ]; then
-      HEAD_ADVICE="Check out '$BRANCH' and push or pull until they match."
       CHANGES_ADVICE="Commit and push it, or discard the changes."
     else
       HEAD_ADVICE="Check out main and pull, or certify the change from its own branch: --branch <branch>"
@@ -491,6 +488,8 @@ COMMIT_PROBLEM=""
 BUILT_COMMIT=""
 BUILT_TREE=""
 APPLY_STATUS=0
+# The bootstrap and --apply-branch run with deviations 2, 3 and 4.
+SKIP_ENV='export SKIP_MAS=1 NONINTERACTIVE=1 HOMEBREW_BUNDLE_CASK_SKIP=zoom HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart'
 
 # A line for the terminal and for the end of the bootstrap log.
 note() { printf '%s\n' "$*" | tee -a "$BOOTSTRAP_LOG" >&2; }
@@ -514,7 +513,7 @@ if [ "$FULL_RUN" -eq 1 ]; then
   # will never come.
   # shellcheck disable=SC2016  # $(...) must stay unexpanded: it runs in the guest.
   BOOTSTRAP='set -e
-export SKIP_MAS=1 NONINTERACTIVE=1 HOMEBREW_BUNDLE_CASK_SKIP=zoom HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart
+'"$SKIP_ENV"'
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 eval "$(/opt/homebrew/bin/brew shellenv)"
 brew install chezmoi
@@ -570,15 +569,20 @@ elif [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
 command -v chezmoi >/dev/null 2>&1 || { echo "chezmoi is not installed in the VM; run a full certification first." >&2; exit 1; }
 SRC="$(chezmoi source-path)"
 [ -d "$SRC/.git" ] || { echo "chezmoi source directory $SRC is missing or not a git checkout." >&2; exit 1; }
-git -C "$SRC" fetch origin "+refs/heads/'"$TARGET_BRANCH"':refs/remotes/origin/'"$TARGET_BRANCH"'"
-git -C "$SRC" checkout -B "'"$TARGET_BRANCH"'" "refs/remotes/origin/'"$TARGET_BRANCH"'"
-git -C "$SRC" rev-parse HEAD "HEAD^{tree}"'
+git -C "$SRC" fetch "'"$REPO_URL"'" "refs/heads/'"$TARGET_BRANCH"'"
+git -C "$SRC" checkout --detach FETCH_HEAD'
 
   CHECKOUT_OUT="$(guest "$CHECKOUT_CMD" 2>&1)" \
     || die "Could not fetch and check out '$TARGET_BRANCH' in $CERT_VM:
 $CHECKOUT_OUT"
-  BUILT_COMMIT="$(printf '%s\n' "$CHECKOUT_OUT" | tail -n 2 | sed -n '1p')"
-  BUILT_TREE="$(printf '%s\n' "$CHECKOUT_OUT" | tail -n 2 | sed -n '2p')"
+  # The SHAs come from a call of their own that captures stdout alone. ssh does
+  # not keep the order of stdout and stderr, so the last lines of a merged
+  # capture are not always the SHAs.
+  # shellcheck disable=SC2016  # $(...) must stay unexpanded: it runs in the guest.
+  BUILT="$(guest '[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+git -C "$(chezmoi source-path)" rev-parse HEAD "HEAD^{tree}"' 2>/dev/null || true)"
+  BUILT_COMMIT="$(printf '%s\n' "$BUILT" | sed -n '1p')"
+  BUILT_TREE="$(printf '%s\n' "$BUILT" | sed -n '2p')"
   SHA_PATTERN='^[0-9a-f]{40}$'
   if [[ "$BUILT_COMMIT" =~ $SHA_PATTERN ]] && [[ "$BUILT_TREE" =~ $SHA_PATTERN ]]; then
     if [ "$BUILT_COMMIT" != "$EXPECTED_COMMIT" ]; then
@@ -595,9 +599,10 @@ $CHECKOUT_OUT"
   # Runs with the same skip lists a full run uses, and writes no bootstrap log
   # so record.sh cannot accept this run.
   # shellcheck disable=SC2016  # $(...) must stay unexpanded: it runs in the guest.
-  APPLY_CMD='
-export SKIP_MAS=1 NONINTERACTIVE=1 HOMEBREW_BUNDLE_CASK_SKIP=zoom HOMEBREW_BUNDLE_BREW_SKIP=openai/tools/tart
+  APPLY_CMD="$SKIP_ENV"'
 [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+chezmoi init --promptString "Computer name='"$CERT_VM"'"
+init_exit=$?
 chezmoi apply
 apply_exit=$?
 echo ">> chezmoi status"
@@ -606,6 +611,7 @@ status_exit=$?
 if [ -n "$status_out" ]; then
   printf "%s\n" "$status_out"
 fi
+[ "$init_exit" -eq 0 ] || exit "$init_exit"
 [ "$apply_exit" -eq 0 ] || exit "$apply_exit"
 [ "$status_exit" -eq 0 ] || exit "$status_exit"
 [ -z "$status_out" ] || { echo "chezmoi status is not empty after apply." >&2; exit 1; }
