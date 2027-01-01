@@ -683,7 +683,8 @@ the same check lines and `CHECKS PASSED -- NOT A CERTIFICATION` or
 would accept.
 
 **To check a change to `verify.sh` alone**, `./certification/certify.sh --verify-only`
-runs the new checks against the VM the last run left. It takes about a minute.
+runs the new checks against the VM the last run left. It stops unless that VM
+exists, and starts it if it is shut down. It takes about a minute.
 Its verdict is `CHECKS PASSED -- NOT A CERTIFICATION` or `CHECKS FAILED`, never
 `CERTIFIED`. It cannot be recorded, because it rebuilds nothing.
 
