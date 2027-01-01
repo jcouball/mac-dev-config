@@ -628,9 +628,10 @@ run passed a test that no longer exists. A major macOS upgrade needs a run too,
 with no commit at all.
 
 **What does not:** the README, `CLAUDE.md`, `record.sh`, `prepare-base-vm.sh`,
-and the files under `.github`. A commit
+`certify.tests.sh`, and the files under `.github`. A commit
 that changes only those can sit on `main` until the next run takes it along.
-`certify.sh` is tested by the next run it makes.
+`certify.sh` is tested by `certification/certify.tests.sh` up to the point where
+a VM boots, and from there by the next run it makes.
 
 **One run can cover several changes.** It certifies the tip of `main`, and
 everything merged since the last tag is in that commit. When a run of several
@@ -1042,6 +1043,7 @@ sudoers-verify-reads               the sudo rule for verify.sh; script 11 instal
 .githooks/pre-push                 stops a push to stable of a commit that was not certified
 .github/static-check.sh            the static check: render, lint, validate, and check Markdown, applying nothing
 .github/static-check.tests.sh      its tests: a mistake of each kind makes it fail
+certification/certify.tests.sh     tests of certify.sh's options and of its checks before a VM boots
 .github/workflows/continuous_integration.yml   runs the check on every pull request
 
 dot_Brewfile                       the formulae, casks, VS Code extensions and App Store apps
@@ -2067,6 +2069,15 @@ The markdown step leaves out the agent files: any `CLAUDE.md`, and everything
 under `dot_claude`. They are copied between the config repos or written by a
 tool, and their layout is not this repo's to change. Their links are still
 checked.
+
+The same job then runs `certification/certify.tests.sh`, the tests of
+`certify.sh`. They cover the options it refuses and the checks it makes before
+it boots or changes a VM, with stand-ins for tart and a temporary repository in
+place of GitHub. They need no tart, VM or network, so they run on any Mac:
+
+```bash
+./certification/certify.tests.sh
+```
 
 **It does not replace the certification.** A passing check says the files are
 well formed. It does not say a rebuild works, because it applies nothing, and a

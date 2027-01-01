@@ -15,14 +15,17 @@ done.
 A pull request also has to pass the static check that GitHub Actions runs. Run
 it first with `./.github/static-check.sh`. It shows that the files are well
 formed, and the evidence above is still what shows that the change works.
-"Static check" in the README says what it covers.
+"Static check" in the README says what it covers. The same job runs the tests
+of `certify.sh`, `./certification/certify.tests.sh`: run them after changing
+`certify.sh`, and add a case for a new option or a new check it makes before a
+VM boots.
 
 Certification comes after the merge. `main` is certified when there is
 something on it that the Macs should get, and one run can cover several merged
 changes. "Re-certify the rebuild" in the README says what needs a run before it
 reaches `stable`, the branch a rebuild clones, and what does not. A change to
-only the README, this file, `certify.sh`, `record.sh`, `prepare-base-vm.sh` or
-`.github` does not.
+only the README, this file, `certify.sh`, `certify.tests.sh`, `record.sh`,
+`prepare-base-vm.sh` or `.github` does not.
 
 A branch run before the merge (`./certification/certify.sh --branch <branch>`)
 is worth making for a new provisioning script or a change to the bootstrap
