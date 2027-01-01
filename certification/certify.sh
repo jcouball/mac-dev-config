@@ -412,7 +412,8 @@ remote_commit() {
 if [ "$FULL_RUN" -eq 1 ]; then
   vm_exists "$BASE_VM" \
     || die "Base VM '$BASE_VM' not found. See 'Certification' in the README for how to build it."
-elif [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+else
+  # --verify-only and --apply-branch work on the VM the last full run left.
   vm_exists "$CERT_VM" \
     || die "Cert VM '$CERT_VM' not found. Run a full certification first: ./certification/certify.sh"
 fi
@@ -432,13 +433,20 @@ if [ "$VERIFY_ONLY" -eq 0 ]; then
   if [ "$STRICT" -eq 1 ]; then
     # What to do about it. main takes changes only through a pull request, so
     # for main the advice is never to push: a change is certified from its own
-    # branch.
+    # branch, with the option that takes a branch in this kind of run.
+    if [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+      OWN_BRANCH="apply the change from its own branch: --apply-branch <branch>"
+      OWN_BRANCH_AFTER_PUSH="apply that: --apply-branch <branch>"
+    else
+      OWN_BRANCH="certify the change from its own branch: --branch <branch>"
+      OWN_BRANCH_AFTER_PUSH="certify that: --branch <branch>"
+    fi
     if [ "$TARGET_BRANCH" != "main" ]; then
       HEAD_ADVICE="Check out '$TARGET_BRANCH' and push or pull until they match."
       CHANGES_ADVICE="Commit and push it, or discard the changes."
     else
-      HEAD_ADVICE="Check out main and pull, or certify the change from its own branch: --branch <branch>"
-      CHANGES_ADVICE="Discard the changes, or commit them to a branch, push it, and certify that: --branch <branch>"
+      HEAD_ADVICE="Check out main and pull, or $OWN_BRANCH"
+      CHANGES_ADVICE="Discard the changes, or commit them to a branch, push it, and $OWN_BRANCH_AFTER_PUSH"
     fi
     [ "$LOCAL_HEAD" = "$EXPECTED_COMMIT" ] \
       || die "This checkout is at $LOCAL_HEAD, but '$TARGET_BRANCH' on GitHub is at $EXPECTED_COMMIT.
@@ -626,7 +634,7 @@ if [ "$FULL_RUN" -eq 1 ]; then
   # made --verify-only impossible, and threw away the failed machine that is
   # the most useful thing a failed run produces.
   nohup tart run "$CERT_VM" --no-graphics >"$LOG_DIR/vm-console.log" 2>&1 &
-elif [ "$APPLY_BRANCH_GIVEN" -eq 1 ]; then
+else
   VM_STATE="$(tart get "$CERT_VM" 2>/dev/null | awk 'NR == 2 { print $NF }')" \
     || die "Could not inspect '$CERT_VM': 'tart get $CERT_VM' failed."
   [ -n "$VM_STATE" ] \
